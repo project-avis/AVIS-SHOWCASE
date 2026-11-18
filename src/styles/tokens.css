@@ -1,0 +1,57 @@
+
+:root {
+  color-scheme: dark;
+  --font-family-base: "English Title1", "Chinese Title1", Helvetica, Arial, sans-serif;
+  font-family: var(--font-family-base);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --black: #050505;
+  --ink: #f1f0ec;
+  --muted: #72716e;
+  --accent: #d9ff57;
+  /* 导航栏 */
+  --nav-height: 88px;
+  --topbar-height: calc(var(--nav-height) + env(safe-area-inset-top));
+  /* 小标题 */
+  --section-heading-size: 64px;
+  --font-family-section-heading: var(--font-family-base);
+  --font-family-page-content: var(--font-family-base);
+  --font-family-orientation-zh: system-ui, sans-serif;
+  --font-family-orientation-en: system-ui, sans-serif;
+  /* 播放器 */
+  --player-width: 60vw;
+  --player-disc-size: 100px;
+  --player-collapse-distance: 50%;
+  --player-axis-bottom: calc(58px + env(safe-area-inset-bottom));
+  --player-title-clearance: calc(var(--player-disc-size) / 2 + 16px);
+  --player-title-size: 30px;
+  --player-time-size: 20px;
+  --font-family-player-title: var(--font-family-base);
+  --font-family-player-time: var(--font-family-base);
+  --player-button-size: 36px;
+  --player-icon-size: 24px;
+  --player-actions-gap: 0px;
+  --player-volume-width: 96px;
+  --player-row-offset: 10px;
+  --player-time-gap: 12px;
+  --player-seek-hit-height: 20px;
+  --player-track-height: 3px;
+  --player-thumb-size: 10px;
+  --player-rotation-duration: 18s;
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+  :root {
+    --player-width: calc(80vw - 24px);
+    --player-disc-size: 80px;
+    --player-axis-bottom: calc(32px + env(safe-area-inset-bottom));
+    --player-title-clearance: calc(var(--player-disc-size) / 2 + 10px);
+    --player-title-size: 18px;
+    --player-time-size: 14px;
+    --player-button-size: 20px;
+    --player-icon-size: 16px;
+    --player-actions-gap: 6px;
+    --player-volume-width: 64px;
+  }
+}

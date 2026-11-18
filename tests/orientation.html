@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orientation integration check</title>
+  </head>
+  <body>
+    <aside id="test-controls" style="position:fixed;inset:0 0 auto auto;z-index:101;padding:8px;background:#222;font:14px system-ui;color:white">
+      <button id="portrait" type="button">Simulate touch portrait</button>
+      <button id="inverted" type="button">Simulate inverted portrait</button>
+      <button id="landscape" type="button">Simulate touch landscape</button>
+      <output id="test-state">landscape</output>
+    </aside>
+    <div id="root"></div>
+    <script type="module" src="./orientation.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,37 @@
+.content { display: contents; }
+
+.overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: rgba(5, 5, 5, 0);
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 360ms ease, backdrop-filter 360ms ease, background 360ms ease, visibility 0s 360ms;
+}
+
+.overlay[data-visible="true"] {
+  background: rgba(5, 5, 5, .6);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.overlay:focus { outline: none; }
+.message { max-width: 30em; color: #edede8; text-align: center; }
+.message p { margin: 0; font-size: 20px; line-height: 1.6; }
+.message p.messageZh { font-family: var(--font-family-orientation-zh); }
+.message p.messageEn { margin-top: 14px; color: #a7a7a2; font-family: var(--font-family-orientation-en); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay { transition: none; }
+}

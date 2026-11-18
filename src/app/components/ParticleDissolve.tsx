@@ -1,0 +1,90 @@
+import { useEffect, useRef } from 'react';
+
+export type PageSnapshot = {
+  canvas: HTMLCanvasElement;
+  rect: { x: number; y: number; width: number; height: number };
+};
+
+type Particle = { x: number; y: number; vx: number; vy: number; seed: number; life: number; size: number; color: string };
+
+export function ParticleDissolve({ snapshot, duration = 1050, onComplete }: { snapshot: PageSnapshot; duration?: number; onComplete: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onComplete();
+      return;
+    }
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    const source = snapshot.canvas.getContext('2d', { willReadFrequently: true });
+    if (!source) return;
+    const pixels = source.getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
+    const sourceScale = snapshot.canvas.width / snapshot.rect.width;
+    const step = Math.max(2, Math.ceil(Math.sqrt((snapshot.canvas.width * snapshot.canvas.height) / 28000)));
+    const particles: Particle[] = [];
+
+    for (let y = 0; y < snapshot.canvas.height; y += step) {
+      for (let x = 0; x < snapshot.canvas.width; x += step) {
+        const offset = (y * snapshot.canvas.width + x) * 4;
+        const alpha = pixels.data[offset + 3];
+        if (alpha < 40) continue;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 35 + Math.random() * 125;
+        particles.push({
+          x: snapshot.rect.x + x / sourceScale,
+          y: snapshot.rect.y + y / sourceScale,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          seed: Math.random() * 10,
+          life: 0.68 + Math.random() * 0.32,
+          size: step / sourceScale,
+          color: `rgba(${pixels.data[offset]}, ${pixels.data[offset + 1]}, ${pixels.data[offset + 2]}, ${alpha / 255})`,
+        });
+      }
+    }
+
+    let elapsed = 0;
+    let previousAt = performance.now();
+    let frame = 0;
+    const draw = (now: number) => {
+      elapsed += now - previousAt;
+      const delta = Math.min((now - previousAt) / 1000, 0.04);
+      previousAt = now;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const progress = Math.min(elapsed / duration, 1);
+
+      for (const particle of particles) {
+        const gust = Math.sin(particle.y * 0.014 + elapsed * 0.003 + particle.seed) * 3.8;
+        const crosswind = Math.cos(particle.x * 0.009 - elapsed * 0.002 + particle.seed) * 2.1;
+        particle.vx += gust * delta * 60;
+        particle.vy += crosswind * delta * 60;
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        const alpha = Math.max(0, 1 - progress / particle.life);
+        if (alpha === 0) continue;
+        context.globalAlpha = alpha;
+        context.fillStyle = particle.color;
+        context.fillRect(particle.x, particle.y, particle.size, particle.size);
+      }
+      context.globalAlpha = 1;
+      if (progress < 1) frame = requestAnimationFrame(draw);
+      else onComplete();
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [duration, snapshot, onComplete]);
+
+  return <canvas ref={canvasRef} className="particle-dissolve" aria-hidden="true" />;
+}
