@@ -1,0 +1,235 @@
+@property --event-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.AreaLists {
+  position: relative;
+  width: min(var(--event-container-width), var(--event-container-max-width));
+  max-width: 100%;
+  height: 100%;
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.AreaLists::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.AreaLists.has-open-area { overflow-y: hidden; }
+.EventArea {
+  display: grid;
+  grid-template-rows: var(--event-title-height) 0fr;
+  transition: grid-template-rows var(--event-toggle-duration) var(--event-toggle-ease);
+}
+.EventArea.is-open { grid-template-rows: var(--event-title-height) 1fr; }
+.EventScrollFrame {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) var(--event-scrollbar-gutter);
+  max-height: var(--event-list-viewport-height, 0px);
+  overflow: hidden;
+  transition: max-height var(--event-toggle-duration) var(--event-toggle-ease);
+}
+.EventScrollFrame.is-auto-scrolling { pointer-events: none; }
+.EventArea:not(.is-open) > .EventScrollFrame { max-height: 0; }
+.AreaTitlePart {
+  display: flex;
+  width: 100%;
+  height: var(--event-title-height);
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--event-title-gap);
+  padding: var(--event-title-padding);
+  border: 0;
+  background: var(--event-title-background);
+  color: var(--event-title-color);
+  cursor: pointer;
+  font-family: var(--font-family-event-title);
+  font-size: var(--event-title-size);
+  font-weight: var(--event-title-weight);
+  line-height: var(--event-title-line-height);
+  letter-spacing: var(--event-title-letter-spacing);
+  transition: color var(--event-state-duration) ease;
+}
+.AreaTitlePart:hover, .AreaTitlePart:focus-visible, .EventArea.is-open > .AreaTitlePart { color: var(--event-title-active-color); }
+.EventTitleIcon { font-size: var(--event-title-icon-size); opacity: .65; }
+.EventScrollList {
+  position: relative;
+  display: flex;
+  grid-column: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--event-item-gap);
+  height: auto;
+  max-height: var(--event-list-viewport-height, 0px);
+  padding: var(--event-list-vertical-padding) var(--event-list-side-padding);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  background: var(--event-list-background);
+  transition: max-height var(--event-toggle-duration) var(--event-toggle-ease), padding-block var(--event-toggle-duration) var(--event-toggle-ease);
+}
+.EventScrollList::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.EventArea:not(.is-open) > .EventScrollFrame > .EventScrollList { max-height: 0; padding-block: 0; }
+.EventScrollbar {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+  align-self: stretch;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  transition: opacity var(--event-scrollbar-fade-duration) ease;
+}
+.EventScrollbar.is-visible { opacity: 1; pointer-events: auto; }
+.EventScrollbar:active { cursor: grabbing; }
+.EventScrollbar:focus-visible { outline: 1px solid var(--event-scrollbar-thumb-hover-color); outline-offset: -3px; }
+.EventScrollbar::before {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: var(--event-scrollbar-track-width);
+  border-radius: 99px;
+  background: var(--event-scrollbar-track-color);
+  content: '';
+  transform: translateX(-50%);
+}
+.EventScrollbarThumb {
+  position: absolute;
+  left: 50%;
+  width: var(--event-scrollbar-thumb-width);
+  border-radius: 99px;
+  background: var(--event-scrollbar-thumb-color);
+  translate: -50% 0;
+  transition: background-color var(--event-state-duration) ease;
+}
+.EventScrollbar:hover .EventScrollbarThumb { background: var(--event-scrollbar-thumb-hover-color); }
+.EventItem {
+  --event-bg-offset-y: 50%;
+  --event-item-scale-x: 1;
+  --event-item-scale-y: 1;
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: var(--event-status-width) minmax(0, 1fr);
+  align-items: stretch;
+  width: 100%;
+  min-height: var(--event-item-height);
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(0 round var(--event-item-radius));
+  border: 0;
+  border-radius: var(--event-item-radius);
+  background-color: var(--black);
+  background-image: var(--event-item-background);
+  color: var(--event-text-color);
+  text-align: left;
+  cursor: pointer;
+  scale: 1;
+  transform: scale(var(--event-item-scale-x), var(--event-item-scale-y));
+  transform-origin: center;
+  contain: layout style;
+  transition: transform var(--event-focus-duration) var(--event-focus-ease), scale var(--event-release-duration) var(--event-release-ease), color var(--event-state-duration) ease, opacity var(--event-state-duration) ease;
+}
+.EventItem::after {
+  position: absolute;
+  inset: 0;
+  padding: var(--event-item-outline-width);
+  border-radius: inherit;
+  background: var(--event-item-outline);
+  content: '';
+  pointer-events: none;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  opacity: var(--event-outline-opacity);
+  transition: opacity var(--event-state-duration) ease;
+}
+.EventItem.is-focused::after { opacity: 1; }
+.EventBackground {
+  position: absolute;
+  top: var(--event-bg-offset-y);
+  left: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  translate: 0 calc(0% - var(--event-bg-offset-y));
+  opacity: var(--event-bg-idle-opacity);
+  mask-image: var(--event-bg-idle-opacity-gradient);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-image: var(--event-bg-idle-opacity-gradient);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  pointer-events: none;
+}
+.EventItem.is-focused .EventBackground {
+  opacity: 1;
+  mask-image: var(--event-bg-focused-opacity-gradient);
+  -webkit-mask-image: var(--event-bg-focused-opacity-gradient);
+}
+.EventItem.is-past { filter: grayscale(1); opacity: var(--event-past-opacity); }
+.EventItem.is-ongoing, .EventItem.is-upcoming { color: var(--event-active-text-color); }
+.EventItem.is-focused {
+  --event-item-scale-x: var(--event-focus-scale-x);
+  --event-item-scale-y: var(--event-focus-scale-y);
+  z-index: 1;
+  color: var(--event-focus-text-color);
+  opacity: 1;
+}
+.EventItem.is-focused:not(.has-background) { --event-item-background: var(--event-focus-background); }
+.EventItem.is-ongoing::after { background: conic-gradient(from var(--event-border-angle), var(--event-rgb-colors)); animation: event-rgb-border var(--event-rgb-duration) linear infinite; opacity: var(--event-rgb-opacity); }
+.EventItem.is-ongoing.is-focused::after { opacity: 1; }
+.EventItem.is-ongoing.snapshot-rgb::after { background: linear-gradient(90deg, var(--event-rgb-colors)); animation: none; }
+.LiveShowStatus { position: relative; display: flex; min-width: 0; align-items: center; justify-content: center; padding: var(--event-status-padding); }
+.LiveShowStatus::after { position: absolute; inset: 18% 0 18% auto; width: 1px; background: var(--event-status-divider); content: ''; }
+.DateText { font-family: var(--font-family-event-date); font-size: var(--event-date-size); font-weight: var(--event-date-weight); line-height: var(--event-date-line-height); letter-spacing: var(--event-date-letter-spacing); white-space: nowrap; }
+.StatusStamp {
+  position: absolute;
+  top: var(--event-status-stamp-top);
+  right: var(--event-status-stamp-right);
+  transform: translateY(-50%) rotate(var(--event-status-stamp-rotation));
+  transform-origin: center;
+  color: var(--event-status-stamp-fill);
+  font-family: var(--font-family-event-status);
+  font-size: var(--event-status-stamp-size);
+  font-weight: var(--event-status-stamp-weight);
+  line-height: var(--event-status-stamp-line-height);
+  letter-spacing: var(--event-status-stamp-letter-spacing);
+  opacity: var(--event-status-stamp-opacity);
+  -webkit-text-stroke: var(--event-status-stamp-outline-width) var(--event-status-stamp-outline-color);
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity var(--event-state-duration) ease;
+}
+.EventItem.is-focused .StatusStamp { opacity: var(--event-status-stamp-focused-opacity); }
+.LiveShowInfo { position: relative; display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: var(--event-info-gap); padding: var(--event-info-padding); padding-right: var(--event-info-padding-right); }
+.LocationText { min-width: 0; font-family: var(--font-family-event-location); font-size: var(--event-location-size); font-weight: var(--event-location-weight); line-height: var(--event-location-line-height); letter-spacing: var(--event-location-letter-spacing); overflow-wrap: anywhere; }
+.SerialText { flex: 0 0 auto; color: var(--event-serial-color); font-family: var(--font-family-event-serial); font-size: var(--event-serial-size); font-weight: var(--event-serial-weight); line-height: var(--event-serial-line-height); letter-spacing: var(--event-serial-letter-spacing); }
+.Tags { display: inline-flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--event-tag-gap); }
+.Tag {
+  padding: var(--event-tag-padding);
+  border: var(--event-tag-border-width) solid rgba(var(--event-tag-rgb), var(--event-tag-border-opacity));
+  border-radius: var(--event-tag-radius);
+  background: rgba(var(--event-tag-rgb), var(--event-tag-fill-opacity));
+  color: var(--event-tag-color);
+  font-family: var(--font-family-event-tag);
+  font-size: var(--event-tag-size);
+  font-weight: var(--event-tag-weight);
+  line-height: var(--event-tag-line-height);
+  letter-spacing: var(--event-tag-letter-spacing);
+  opacity: var(--event-tag-opacity);
+  white-space: nowrap;
+  transition: opacity var(--event-state-duration) ease;
+}
+.EventItem.is-focused .Tag { opacity: var(--event-tag-focused-opacity); }
+@keyframes event-rgb-border { to { --event-border-angle: 360deg; } }
+@media (max-width: 700px), (hover: none) and (pointer: coarse) and (orientation: landscape) {
+  .EventItem { grid-template-columns: var(--event-status-width-mobile) minmax(0, 1fr); }
+  .LiveShowInfo { gap: var(--event-info-gap-mobile); }
+}

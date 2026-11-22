@@ -1,6 +1,7 @@
 import { SiteLayout } from './layout/SiteLayout';
 import { OrientationBoundary } from './runtime/OrientationBoundary';
 import type { Locale, PageId } from './types';
+import { EventTab } from '../features/event/EventTab';
 
 const pageContent: Record<PageId, Record<Locale, string>> = {
   home: { en: 'A QUIET PLACE FOR LOUD IDEAS.A QUIET PLACE FOR LOUD IDEAS.A QUIET PLACE FOR LOUD IDEAS.A QUIET PLACE FOR LOUD IDEAS.A QUIET PLACE FOR LOUD IDEAS.', zh: '讓聲音與想法自然生長。' },
@@ -12,7 +13,7 @@ const pageContent: Record<PageId, Record<Locale, string>> = {
 export default function App() {
   return (
     <OrientationBoundary>
-      <SiteLayout renderPage={(page, locale) => <h1>{pageContent[page][locale]}</h1>} />
+      <SiteLayout renderPage={(page, locale) => page === 'event' ? <EventTab locale={locale} /> : <h1>{pageContent[page][locale]}</h1>} />
     </OrientationBoundary>
   );
 }

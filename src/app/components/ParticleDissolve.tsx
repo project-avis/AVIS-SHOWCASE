@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 export type PageSnapshot = {
   canvas: HTMLCanvasElement;
   rect: { x: number; y: number; width: number; height: number };
+  rgbEdges?: Array<{ x: number; y: number; width: number; height: number; borderWidth: number }>;
 };
 
 type Particle = { x: number; y: number; vx: number; vy: number; seed: number; life: number; size: number; color: string };
@@ -31,26 +32,52 @@ export function ParticleDissolve({ snapshot, duration = 1050, onComplete }: { sn
     if (!source) return;
     const pixels = source.getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
     const sourceScale = snapshot.canvas.width / snapshot.rect.width;
-    const step = Math.max(2, Math.ceil(Math.sqrt((snapshot.canvas.width * snapshot.canvas.height) / 28000)));
+    const step = Math.max(3, Math.ceil(Math.sqrt((snapshot.canvas.width * snapshot.canvas.height) / 18000)));
     const particles: Particle[] = [];
+    const addParticle = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= snapshot.canvas.width || y >= snapshot.canvas.height) return;
+      const offset = (y * snapshot.canvas.width + x) * 4;
+      const alpha = pixels.data[offset + 3];
+      if (alpha < 40) return;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 35 + Math.random() * 125;
+      particles.push({
+        x: snapshot.rect.x + x / sourceScale,
+        y: snapshot.rect.y + y / sourceScale,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        seed: Math.random() * 10,
+        life: 0.68 + Math.random() * 0.32,
+        size: step / sourceScale,
+        color: `rgba(${pixels.data[offset]}, ${pixels.data[offset + 1]}, ${pixels.data[offset + 2]}, ${alpha / 255})`,
+      });
+    };
 
     for (let y = 0; y < snapshot.canvas.height; y += step) {
       for (let x = 0; x < snapshot.canvas.width; x += step) {
-        const offset = (y * snapshot.canvas.width + x) * 4;
-        const alpha = pixels.data[offset + 3];
-        if (alpha < 40) continue;
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 35 + Math.random() * 125;
-        particles.push({
-          x: snapshot.rect.x + x / sourceScale,
-          y: snapshot.rect.y + y / sourceScale,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          seed: Math.random() * 10,
-          life: 0.68 + Math.random() * 0.32,
-          size: step / sourceScale,
-          color: `rgba(${pixels.data[offset]}, ${pixels.data[offset + 1]}, ${pixels.data[offset + 2]}, ${alpha / 255})`,
-        });
+        addParticle(x, y);
+      }
+    }
+
+    // The RGB stroke is thinner than the general particle grid, so sample its edges directly.
+    for (const edge of snapshot.rgbEdges ?? []) {
+      const left = Math.max(0, Math.floor(edge.x * sourceScale));
+      const top = Math.max(0, Math.floor(edge.y * sourceScale));
+      const right = Math.min(snapshot.canvas.width - 1, Math.ceil((edge.x + edge.width) * sourceScale) - 1);
+      const bottom = Math.min(snapshot.canvas.height - 1, Math.ceil((edge.y + edge.height) * sourceScale) - 1);
+      const stroke = Math.max(1, Math.round(edge.borderWidth * sourceScale / 2));
+      const stride = Math.max(1, Math.floor(step / 2));
+      for (let x = left + stroke; x < right - stroke; x += stride) {
+        for (let offset = 0; offset < stroke; offset += 1) {
+          addParticle(x, top + offset);
+          addParticle(x, bottom - offset);
+        }
+      }
+      for (let y = top + stroke; y < bottom - stroke; y += stride) {
+        for (let offset = 0; offset < stroke; offset += 1) {
+          addParticle(left + offset, y);
+          addParticle(right - offset, y);
+        }
       }
     }
 

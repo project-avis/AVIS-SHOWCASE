@@ -1,0 +1,24 @@
+{
+  "areas": [
+    {
+      "id": "example-shows",
+      "title": { "en": "Shows", "zh": "演出" },
+      "events": [
+        {
+          "id": "example-show-001",
+          "date": "(UTC+8)2026-12-26",
+          "location": { "en": "Example Hall", "zh": "示例场馆" },
+          "bgoffset": 35,
+          "serial": { "en": "WINTER TOUR", "zh": "冬季巡演" },
+          "tags": ["Event", "Uni"],
+          "recordIcon": "A"
+        },
+        {
+          "id": "example-show-002",
+          "date": "(UTC+8)2026-12-27",
+          "location": { "en": "Example Bar", "zh": "示例酒吧" }
+        }
+      ]
+    }
+  ]
+}

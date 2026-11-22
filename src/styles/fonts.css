@@ -1,5 +1,5 @@
 @font-face {
-  font-family: "English Title1";
+  font-family: "English Title";
   src: url("../assets/fonts/Euphorigenic-Ascended.otf") format("opentype");
   font-display: swap;
   /* 1. 解决大小问题：按比例缩小英文字体 */
@@ -7,19 +7,38 @@
 }
 
 @font-face {
-  font-family: "English Text1";
+  font-family: "English Text";
   src: url("../assets/fonts/Euphorigenic-Ascended.otf") format("opentype");
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Chinese Title1";
+  font-family: "Chinese Title";
   src: url("../assets/fonts/TWRoadFont.ttf") format("truetype");
   font-display: swap;
 }
 
 @font-face {
-  font-family: "English Title2";
+  font-family: "Chinese Text1";
+  src: url("../assets/fonts/MFYiShang.otf") format("opentype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chinese Text2";
+  src: url("../assets/fonts/MFYunChuan.otf") format("opentype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Universal Text";
+  src: url("../assets/fonts/YouSheYuFeiTeJianKangTi.ttf") format("truetype");
+  font-display: swap;
+}
+
+
+@font-face {
+  font-family: "Status Text";
   src: url("../assets/fonts/GlitchHei.ttf") format("truetype");
   font-display: swap;
 }

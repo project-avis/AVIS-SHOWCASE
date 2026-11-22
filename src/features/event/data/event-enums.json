@@ -1,0 +1,17 @@
+{
+  "tags": {
+    "Uni": { "id": "Uni", "en": "Uni Gig", "zh": "高校", "color": "#a8bca0" },
+    "InterUni": { "id": "InterUni", "en": "Inter-Uni", "zh": "校际", "color": "#a3bdc7" },
+    "Event": { "id": "Event", "en": "Event", "zh": "活动", "color": "#b5abc7" },
+    "Showcase": { "id": "Showcase", "en": "Showcase", "zh": "拼盘", "color": "#c6b497" },
+    "Support": { "id": "Support", "en": "Support", "zh": "暖场", "color": "#c39996" },
+    "Headline": { "id": "Headline", "en": "Headline", "zh": "专场", "color": "#c4c0aa" },
+    "FreeEntry": { "id": "FreeEntry", "en": "Free Entry", "zh": "免票", "color": "#eea18d" }
+  },
+  "statuses": {
+    "past": { "id": "past", "en": "Past", "zh": "已結束" },
+    "ongoing": { "id": "ongoing", "en": "Ongoing", "zh": "進行中" },
+    "upcoming": { "id": "upcoming", "en": "Upcoming", "zh": "即將到來" }
+  }
+}
+
