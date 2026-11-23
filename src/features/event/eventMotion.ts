@@ -7,6 +7,22 @@ export function cssDuration(element: Element, name: string) {
   return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
 }
 
+export function cubicBezierProgress(progress: number, css: string) {
+  const points = /cubic-bezier\(([^)]+)\)/.exec(css)?.[1].split(',').map(Number);
+  if (!points || points.length !== 4 || points.some((point) => !Number.isFinite(point))) return progress;
+  const [x1, y1, x2, y2] = points;
+  const sample = (t: number, a: number, b: number) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
+  if (progress === 0 || progress === 1) return progress;
+  let low = 0;
+  let high = 1;
+  for (let index = 0; index < 14; index++) {
+    const middle = (low + high) / 2;
+    if (sample(middle, x1, x2) < progress) low = middle;
+    else high = middle;
+  }
+  return sample((low + high) / 2, y1, y2);
+}
+
 export function animateFocusSequence(viewport: HTMLElement, endIndex: number, onFocus: (index: number) => void, onComplete: () => void) {
   const items = [...viewport.children] as HTMLElement[];
   if (items.length === 0) {
@@ -22,8 +38,7 @@ export function animateFocusSequence(viewport: HTMLElement, endIndex: number, on
   const configuredDuration = cssDuration(viewport, '--event-focus-spin-duration');
   const maxDuration = Math.max(0, Number.isFinite(configuredDuration) ? configuredDuration : 1800);
   const duration = itemCount <= 1 ? 0 : maxDuration * (itemCount - 1) / Math.max(1, maxItems - 1);
-  const configuredPower = cssNumber(viewport, '--event-focus-spin-ease-power');
-  const easePower = Math.max(1, Number.isFinite(configuredPower) ? configuredPower : 2.4);
+  const spinEasing = getComputedStyle(viewport).getPropertyValue('--event-focus-spin-ease').trim();
   const configuredSettle = cssDuration(viewport, '--event-focus-scroll-settle-duration');
   const settleDuration = Math.max(0, Number.isFinite(configuredSettle) ? configuredSettle : 120);
   const configuredExpansion = cssDuration(viewport, '--event-toggle-duration');
@@ -83,7 +98,7 @@ export function animateFocusSequence(viewport: HTMLElement, endIndex: number, on
     elapsed += Math.min(40, Math.max(0, time - previousTime));
     previousTime = time;
     const progress = duration <= 0 ? 1 : Math.min(1, elapsed / duration);
-    const eased = 1 - Math.pow(1 - progress, easePower);
+    const eased = cubicBezierProgress(progress, spinEasing);
     const continuousIndex = firstIndex + eased * (itemCount - 1);
     const dueIndex = Math.floor(continuousIndex + 1e-6);
     if (dueIndex > focusIndex) {

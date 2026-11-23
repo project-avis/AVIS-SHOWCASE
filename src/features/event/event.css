@@ -5,7 +5,7 @@
 }
 .AreaLists {
   position: relative;
-  width: min(var(--event-container-width), var(--event-container-max-width));
+  width: 100%;
   max-width: 100%;
   height: 100%;
   margin-inline: auto;
@@ -16,11 +16,16 @@
 .AreaLists::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .AreaLists.has-open-area { overflow-y: hidden; }
 .EventArea {
+  position: relative;
   display: grid;
+  width: min(var(--event-container-width), var(--event-container-max-width));
+  max-width: 100%;
+  margin-inline: auto;
   grid-template-rows: var(--event-title-height) 0fr;
   transition: grid-template-rows var(--event-toggle-duration) var(--event-toggle-ease);
 }
 .EventArea.is-open { grid-template-rows: var(--event-title-height) 1fr; }
+.EventArea.has-detail-bleed { z-index: 2; }
 .EventScrollFrame {
   display: grid;
   min-height: 0;
@@ -30,6 +35,10 @@
   transition: max-height var(--event-toggle-duration) var(--event-toggle-ease);
 }
 .EventScrollFrame.is-auto-scrolling { pointer-events: none; }
+.EventArea.has-detail-bleed > .EventScrollFrame {
+  width: calc(100% + var(--event-detail-bleed-left));
+  margin-left: calc(0px - var(--event-detail-bleed-left));
+}
 .EventArea:not(.is-open) > .EventScrollFrame { max-height: 0; }
 .AreaTitlePart {
   display: flex;
@@ -59,7 +68,7 @@
   min-height: 0;
   flex-direction: column;
   gap: var(--event-item-gap);
-  height: auto;
+  height: var(--event-detail-list-height, auto);
   max-height: var(--event-list-viewport-height, 0px);
   padding: var(--event-list-vertical-padding) var(--event-list-side-padding);
   overflow-y: auto;
@@ -72,6 +81,9 @@
 }
 .EventScrollList::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .EventArea:not(.is-open) > .EventScrollFrame > .EventScrollList { max-height: 0; padding-block: 0; }
+.EventArea.has-detail-bleed > .EventScrollFrame > .EventScrollList {
+  padding-left: calc(var(--event-list-side-padding) + var(--event-detail-bleed-left));
+}
 .EventScrollbar {
   position: relative;
   grid-column: 2;
@@ -112,6 +124,8 @@
   --event-bg-offset-y: 50%;
   --event-item-scale-x: 1;
   --event-item-scale-y: 1;
+  --event-detail-shift-x: 0px;
+  --event-detail-shift-y: 0px;
   position: relative;
   display: grid;
   flex: 0 0 auto;
@@ -130,6 +144,7 @@
   text-align: left;
   cursor: pointer;
   scale: 1;
+  translate: var(--event-detail-shift-x) var(--event-detail-shift-y);
   transform: scale(var(--event-item-scale-x), var(--event-item-scale-y));
   transform-origin: center;
   contain: layout style;
@@ -183,9 +198,56 @@
   opacity: 1;
 }
 .EventItem.is-focused:not(.has-background) { --event-item-background: var(--event-focus-background); }
+.EventItem.is-detail-selected { opacity: var(--event-detail-selected-opacity); }
+.EventDetailMarkerAnchor {
+  position: fixed;
+  z-index: 2147483647;
+  top: 0;
+  left: 0;
+  width: var(--event-detail-marker-width);
+  height: var(--event-detail-marker-height);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.EventDetailMarker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0) rotate(var(--event-detail-marker-initial-angle));
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+.EventDetailMarker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: event-detail-marker-breathe var(--event-detail-marker-breathe-duration) ease-in-out infinite alternate;
+}
+@keyframes event-detail-marker-breathe {
+  from { filter: drop-shadow(0 0 var(--event-detail-marker-glow-soft) rgba(228, 224, 205, .34)); }
+  to { filter: drop-shadow(0 0 var(--event-detail-marker-glow-strong) rgba(248, 242, 215, .9)); }
+}
 .EventItem.is-ongoing::after { background: conic-gradient(from var(--event-border-angle), var(--event-rgb-colors)); animation: event-rgb-border var(--event-rgb-duration) linear infinite; opacity: var(--event-rgb-opacity); }
 .EventItem.is-ongoing.is-focused::after { opacity: 1; }
 .EventItem.is-ongoing.snapshot-rgb::after { background: linear-gradient(90deg, var(--event-rgb-colors)); animation: none; }
+.EventDetailContainer {
+  position: absolute;
+  z-index: 5;
+  overflow: hidden;
+  background: var(--event-detail-background);
+  mask-image: var(--event-detail-feather-gradient-x), var(--event-detail-feather-gradient-y);
+  mask-composite: intersect;
+  -webkit-mask-image: var(--event-detail-feather-gradient-x), var(--event-detail-feather-gradient-y);
+  -webkit-mask-composite: source-in;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + var(--event-detail-slide-gap)));
+}
+.EventDetailContainer > * { pointer-events: auto; }
 .LiveShowStatus { position: relative; display: flex; min-width: 0; align-items: center; justify-content: center; padding: var(--event-status-padding); }
 .LiveShowStatus::after { position: absolute; inset: 18% 0 18% auto; width: 1px; background: var(--event-status-divider); content: ''; }
 .DateText { font-family: var(--font-family-event-date); font-size: var(--event-date-size); font-weight: var(--event-date-weight); line-height: var(--event-date-line-height); letter-spacing: var(--event-date-letter-spacing); white-space: nowrap; }

@@ -1,15 +1,18 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { Locale } from '../../app/types';
 import config from './data/event.json';
 import eventEnums from './data/event-enums.json';
 import { EVENT_ONGOING_WINDOW_MS, formatDate, listAreas, statusFor } from './eventModel';
 import type { ListedArea, ListedEvent } from './eventModel';
+import { animateEventDetail, invalidateEventDetailLayout } from './eventDetailMotion';
 import { animateFocusSequence, cssDuration, cssNumber } from './eventMotion';
 import type { EventConfig, EventStatus } from './types';
 import './event.css';
 
 const areas = listAreas((config as EventConfig).areas);
+const detailMarkerSvgBase64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyNCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJtIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZmVmNyIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjZDhkM2JkIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNzc3NzZmIi8+PC9saW5lYXJHcmFkaWVudD48ZmlsdGVyIGlkPSJnIiB4PSItMTAwJSIgeT0iLTEwMCUiIHdpZHRoPSIzMDAlIiBoZWlnaHQ9IjMwMCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjEuNCIvPjwvZmlsdGVyPjwvZGVmcz48cGF0aCBkPSJNMiAzIEwyNSAxMiBMMiAyMSBaIiBmaWxsPSJub25lIiBzdHJva2U9IiNmNGVlZDgiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjciIGZpbHRlcj0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0yIDMgTDI1IDEyIEwyIDIxIFoiIGZpbGw9InVybCgjbSkiIHN0cm9rZT0iI2VlZTlkNyIgc3Ryb2tlLXdpZHRoPSIuOCIvPjwvc3ZnPg==';
 const tagRgb = Object.fromEntries(Object.entries(eventEnums.tags).map(([id, tag]) => {
   const rgb = Number.parseInt(tag.color.slice(1), 16);
   return [id, `${(rgb >> 16) & 255}, ${(rgb >> 8) & 255}, ${rgb & 255}`];
@@ -32,9 +35,11 @@ type ViewState = {
   initialized: boolean;
   openAreaId: string | null;
   focusedKey: string | null;
+  detailSelection: DetailSelection | null;
   outerScrollTop: number;
   listScrollTop: Record<string, number>;
 };
+type DetailSelection = { areaId: string; eventKey: string };
 
 type FocusStore = {
   isFocused: (key: string) => boolean;
@@ -66,14 +71,24 @@ function createFocusStore(initialKey: string | null): FocusStore {
   };
 }
 
+let replayAreaOnReturn = false;
 const viewState: ViewState = (() => {
   try {
     const saved = sessionStorage.getItem('avis-event-view-v1');
-    if (saved) return { ...JSON.parse(saved) as ViewState };
+    if (saved) {
+      const state = JSON.parse(saved) as ViewState;
+      replayAreaOnReturn = Boolean(state.detailSelection);
+      return {
+        ...state,
+        detailSelection: null,
+        focusedKey: null,
+        listScrollTop: replayAreaOnReturn ? {} : state.listScrollTop,
+      };
+    }
   } catch {
     // Fall back to in-memory defaults when storage is unavailable or invalid.
   }
-  return { initialized: false, openAreaId: null, focusedKey: null, outerScrollTop: 0, listScrollTop: {} };
+  return { initialized: false, openAreaId: null, focusedKey: null, detailSelection: null, outerScrollTop: 0, listScrollTop: {} };
 })();
 let persistTimer = 0;
 
@@ -115,10 +130,31 @@ function useEventTime() {
 export function EventTab({ locale }: { locale: Locale }) {
   const now = useEventTime();
   const [openAreaId, setOpenAreaId] = useState(() => viewState.initialized ? viewState.openAreaId : areas[0]?.id ?? null);
-  const [activation, setActivation] = useState(() => viewState.initialized ? 0 : 1);
+  const [activation, setActivation] = useState(() => !viewState.initialized || replayAreaOnReturn ? 1 : 0);
+  const [detailSelection, setDetailSelection] = useState<DetailSelection | null>(null);
+  const detailSelectionRef = useRef<DetailSelection | null>(null);
   const [focusStore] = useState(() => createFocusStore(viewState.focusedKey));
   const openAreaIdRef = useRef(openAreaId);
   const areaListsRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    replayAreaOnReturn = false;
+    viewState.detailSelection = null;
+    detailSelectionRef.current = null;
+    return () => {
+      const shouldReplayArea = Boolean(viewState.detailSelection);
+      replayAreaOnReturn = shouldReplayArea;
+      viewState.detailSelection = null;
+      viewState.focusedKey = null;
+      focusStore.setFocusedKey(null);
+      if (!shouldReplayArea) {
+        persistViewState();
+        return;
+      }
+      viewState.listScrollTop = {};
+      persistViewState();
+    };
+  }, [focusStore]);
 
   const focusItem = useCallback((key: string | null) => {
     if (viewState.focusedKey === key) return;
@@ -126,6 +162,15 @@ export function EventTab({ locale }: { locale: Locale }) {
     focusStore.setFocusedKey(key);
     persistViewState(true);
   }, [focusStore]);
+
+  const toggleDetail = useCallback((areaId: string, eventKey: string) => {
+    const current = detailSelectionRef.current;
+    const next = current?.areaId === areaId && current.eventKey === eventKey ? null : { areaId, eventKey };
+    detailSelectionRef.current = next;
+    viewState.detailSelection = next;
+    setDetailSelection(next);
+    persistViewState();
+  }, []);
 
   useLayoutEffect(() => {
     viewState.initialized = true;
@@ -168,6 +213,9 @@ export function EventTab({ locale }: { locale: Locale }) {
     viewState.openAreaId = next;
     if (!next) viewState.outerScrollTop = 0;
     setOpenAreaId(next);
+    detailSelectionRef.current = null;
+    viewState.detailSelection = null;
+    setDetailSelection(null);
     focusItem(null);
     persistViewState();
     if (next) setActivation((value) => value + 1);
@@ -188,6 +236,8 @@ export function EventTab({ locale }: { locale: Locale }) {
       focusStore={focusStore}
       onFocusItem={focusItem}
       onToggleArea={toggleArea}
+      detailKey={detailSelection?.areaId === area.id ? detailSelection.eventKey : null}
+      onToggleDetail={toggleDetail}
     />)}
   </div>;
 }
@@ -201,6 +251,8 @@ type AreaProps = {
   focusStore: FocusStore;
   onFocusItem: (key: string | null) => void;
   onToggleArea: (areaId: string) => void;
+  detailKey: string | null;
+  onToggleDetail: (areaId: string, eventKey: string) => void;
 };
 
 function areaClassName(areaId: string) {
@@ -231,15 +283,19 @@ function resolveEventBackground(event: ListedEvent) {
   return configured.startsWith('/') ? `${import.meta.env.BASE_URL}${configured.slice(1)}` : configured;
 }
 
-const EventAreaView = memo(function EventAreaView({ area, locale, now, open, activation, focusStore, onFocusItem, onToggleArea }: AreaProps) {
+const EventAreaView = memo(function EventAreaView({ area, locale, now, open, activation, focusStore, onFocusItem, onToggleArea, detailKey, onToggleDetail }: AreaProps) {
+  const areaRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const scrollListRef = useRef<HTMLDivElement>(null);
   const scrollbarRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const cancelMotion = useRef<(() => void) | null>(null);
-  const mode = useRef<'restoring' | 'auto' | 'manual' | 'settled'>('restoring');
+  const mode = useRef<'restoring' | 'auto' | 'detail' | 'manual' | 'settled'>('restoring');
   const hasOverflow = useRef(false);
   const hideScrollbarTimer = useRef(0);
+  const previousDetailKey = useRef(detailKey);
+  const detailScrollMotion = useRef<(() => void) | null>(null);
   const thumbHeight = useRef(0);
   const dragState = useRef<{ pointerId: number; grabOffset: number } | null>(null);
 
@@ -253,9 +309,11 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   };
 
   const interrupt = useCallback(() => {
+    const wasAuto = mode.current === 'auto';
     mode.current = 'manual';
     cancelMotion.current?.();
     cancelMotion.current = null;
+    if (wasAuto) lockSequenceControls(false);
   }, []);
 
   const revealScrollbar = useCallback(() => {
@@ -272,7 +330,7 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
     const list = scrollListRef.current;
     const track = scrollbarRef.current;
     if (!list || !track) return;
-    if (mode.current === 'auto' && !show) return;
+    if ((mode.current === 'auto' || mode.current === 'detail') && !show) return;
 
     const scrollTop = list.scrollTop;
     const maxScrollTop = Math.max(0, list.scrollHeight - list.clientHeight);
@@ -367,7 +425,10 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   useLayoutEffect(() => {
     const list = scrollListRef.current;
     if (!list) return;
-    const observer = new ResizeObserver(() => syncScrollbar());
+    const observer = new ResizeObserver(() => {
+      invalidateEventDetailLayout(list);
+      syncScrollbar();
+    });
     const track = scrollbarRef.current;
     if (track) observer.observe(track);
     observer.observe(list);
@@ -377,6 +438,44 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   }, [area, syncScrollbar]);
 
   useEffect(() => () => window.clearTimeout(hideScrollbarTimer.current), []);
+  useLayoutEffect(() => {
+    const areaElement = areaRef.current;
+    const list = scrollListRef.current;
+    const panel = detailRef.current;
+    const frame = frameRef.current;
+    if (!areaElement || !list || !panel || !frame) return;
+    const previousKey = previousDetailKey.current;
+    if (!detailKey && !previousKey) return;
+    previousDetailKey.current = detailKey;
+    cancelMotion.current?.();
+    cancelMotion.current = null;
+    detailScrollMotion.current?.();
+    mode.current = 'detail';
+    lockSequenceControls(true);
+    const cancelDetail = animateEventDetail({
+      area: areaElement,
+      list,
+      frame,
+      panel,
+      selectedKey: detailKey,
+      previousKey,
+      onComplete: () => {
+        detailScrollMotion.current = null;
+        mode.current = 'settled';
+        lockSequenceControls(false);
+        viewState.listScrollTop[area.id] = list.scrollTop;
+        syncScrollbar();
+        persistViewState(true);
+      },
+    });
+    detailScrollMotion.current = cancelDetail;
+    return () => {
+      cancelDetail();
+      detailScrollMotion.current = null;
+      mode.current = 'settled';
+      lockSequenceControls(false);
+    };
+  }, [detailKey, area.id, syncScrollbar]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -389,6 +488,7 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
 
     const prepareList = () => {
       if (disposed) return;
+      if (detailKey) return;
       if (!activation) {
         if (mode.current !== 'restoring') return;
         scrollList.scrollTop = Math.max(0, Math.min(scrollList.scrollHeight - scrollList.clientHeight, savedScrollTop));
@@ -436,14 +536,14 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
       cancelMotion.current?.();
       cancelMotion.current = null;
       lockSequenceControls(false);
-      if (prepared || mode.current === 'manual') viewState.listScrollTop[area.id] = scrollList.scrollTop;
+      if (!replayAreaOnReturn && (prepared || mode.current === 'manual')) viewState.listScrollTop[area.id] = scrollList.scrollTop;
       persistViewState();
     };
   }, [open, activation, area, onFocusItem, syncScrollbar]);
 
   const onScroll = () => {
     if (mode.current === 'restoring') return;
-    if (mode.current === 'auto') return;
+    if (mode.current === 'auto' || mode.current === 'detail') return;
     viewState.listScrollTop[area.id] = scrollListRef.current!.scrollTop;
     persistViewState(true);
     syncScrollbar(true);
@@ -451,7 +551,15 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   const areaClass = areaClassName(area.id);
   const listClass = listClassName(area.id);
 
-  return <section className={`${areaClass} EventArea${open ? ' is-open' : ''}`} data-area-id={area.id}>
+  const activateItem = useCallback((eventKey: string) => {
+    onToggleDetail(area.id, eventKey);
+  }, [area.id, onToggleDetail]);
+
+  return <section
+    ref={areaRef}
+    className={`${areaClass} EventArea${open ? ' is-open' : ''}${detailKey ? ' has-detail' : ''}`}
+    data-area-id={area.id}
+  >
     <button type="button" className="AreaTitlePart" aria-expanded={open} aria-controls={`event-list-${area.id}`} onClick={() => onToggleArea(area.id)}>
       <span className="EventTitleIcon" aria-hidden="true">{open ? '▼' : '◀'}</span>
       <span className="EventTitleText">{area.title[locale]}</span>
@@ -474,9 +582,11 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
           itemClassName={area.id === 'saloon' ? 'SaloonEventItem' : 'LiveShowEventItem'}
           locale={locale}
           status={statusFor(event, now)}
+          detailSelected={detailKey === event.key}
           focusStore={focusStore}
           onFocusItem={onFocusItem}
           onInterrupt={interrupt}
+          onActivate={activateItem}
         />)}
       </div>
       <div
@@ -505,17 +615,26 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
         />
       </div>
     </div>
+    <div
+      ref={detailRef}
+      className="EventDetailContainer"
+      data-open={Boolean(detailKey)}
+      aria-hidden={!detailKey}
+      inert={!detailKey}
+    />
   </section>;
 });
 
-const EventItem = memo(function EventItem({ event, itemClassName, locale, status, focusStore, onFocusItem, onInterrupt }: {
+const EventItem = memo(function EventItem({ event, itemClassName, locale, status, detailSelected, focusStore, onFocusItem, onInterrupt, onActivate }: {
   event: ListedEvent;
   itemClassName: string;
   locale: Locale;
   status: EventStatus;
+  detailSelected: boolean;
   focusStore: FocusStore;
   onFocusItem: (key: string | null) => void;
   onInterrupt: () => void;
+  onActivate: (key: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => focusStore.subscribe(event.key, listener), [event.key, focusStore]);
   const getFocused = useCallback(() => focusStore.isFocused(event.key), [event.key, focusStore]);
@@ -524,7 +643,99 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
   const activePointerId = useRef<number | null>(null);
   const pressApplied = useRef(false);
   const activeKey = useRef<string | null>(null);
+  const itemRef = useRef<HTMLButtonElement>(null);
+  const markerAnchorRef = useRef<HTMLSpanElement>(null);
+  const detailMarkerRef = useRef<HTMLSpanElement>(null);
+  const markerAnimation = useRef<Animation | null>(null);
+  const markerTargetSelected = useRef(detailSelected);
+  const markerHasShown = useRef(false);
+  const [markerMounted, setMarkerMounted] = useState(detailSelected);
   useEffect(() => () => pop.current?.cancel(), []);
+  useEffect(() => () => markerAnimation.current?.cancel(), []);
+  useLayoutEffect(() => {
+    if (detailSelected) setMarkerMounted(true);
+  }, [detailSelected]);
+  useLayoutEffect(() => {
+    if (!markerMounted) return;
+    const anchor = markerAnchorRef.current;
+    const item = itemRef.current;
+    if (!anchor || !item) return;
+    const position = () => {
+      const rect = item.getBoundingClientRect();
+      const overlap = cssNumber(anchor, '--event-detail-marker-edge-overlap');
+      anchor.style.left = `${rect.left + overlap}px`;
+      anchor.style.top = `${rect.top + rect.height / 2}px`;
+    };
+    position();
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    let frame = 0;
+    const start = performance.now();
+    const trackMotion = () => {
+      position();
+      if (performance.now() - start < cssDuration(anchor, '--event-detail-shift-duration')) {
+        frame = requestAnimationFrame(trackMotion);
+      }
+    };
+    frame = requestAnimationFrame(trackMotion);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+    };
+  }, [markerMounted, detailSelected]);
+  useLayoutEffect(() => {
+    const marker = detailMarkerRef.current;
+    if (!markerMounted) return;
+    if (!marker) return;
+    markerTargetSelected.current = detailSelected;
+    const previousAnimation = markerAnimation.current;
+    if (previousAnimation && previousAnimation.playState === 'running') {
+      markerHasShown.current = true;
+      previousAnimation.reverse();
+      return;
+    }
+    previousAnimation?.cancel();
+    markerAnimation.current = null;
+    if (!detailSelected && !markerHasShown.current) {
+      marker.style.visibility = 'hidden';
+      marker.style.transform = `scale(0) rotate(${cssNumber(marker, '--event-detail-marker-initial-angle')}deg)`;
+      marker.style.opacity = 'var(--event-detail-marker-enter-start-opacity)';
+      return;
+    }
+    marker.style.visibility = 'visible';
+    const initialRotation = cssNumber(marker, '--event-detail-marker-initial-angle');
+    const overshoot = Math.max(1, cssNumber(marker, '--event-detail-marker-overshoot'));
+    const duration = cssDuration(marker, '--event-detail-marker-duration');
+    const easing = getComputedStyle(marker).getPropertyValue('--event-detail-marker-ease').trim();
+    const enterStartOpacity = Math.max(0, Math.min(1, cssNumber(marker, '--event-detail-marker-enter-start-opacity')));
+    const exitStartOpacity = Math.max(0, Math.min(1, cssNumber(marker, '--event-detail-marker-exit-start-opacity')));
+    const softGlow = 'drop-shadow(0 0 var(--event-detail-marker-glow-soft) rgba(228,224,205,.34))';
+    const brightGlow = 'drop-shadow(0 0 var(--event-detail-marker-glow-strong) rgba(248,242,215,.9))';
+    const frames: Keyframe[] = detailSelected ? [
+      { transform: `scale(0) rotate(${initialRotation}deg)`, opacity: enterStartOpacity, filter: softGlow },
+      { transform: `scale(${overshoot}) rotate(${initialRotation * .12}deg)`, opacity: .35, offset: .72, filter: brightGlow },
+      { transform: 'scale(1) rotate(0deg)', opacity: exitStartOpacity, filter: softGlow },
+    ] : [
+      { transform: 'scale(1) rotate(0deg)', opacity: exitStartOpacity, filter: softGlow },
+      { transform: `scale(${overshoot}) rotate(${initialRotation * .12}deg)`, opacity: .35, offset: .28, filter: brightGlow },
+      { transform: `scale(0) rotate(${initialRotation}deg)`, opacity: enterStartOpacity, filter: softGlow },
+    ];
+    const animation = marker.animate(frames, { duration, easing, fill: 'forwards' });
+    markerAnimation.current = animation;
+    animation.onfinish = () => {
+      if (markerAnimation.current !== animation) return;
+      const selected = markerTargetSelected.current;
+      marker.style.visibility = selected ? 'visible' : 'hidden';
+      markerAnimation.current = null;
+      animation.cancel();
+      marker.style.transform = selected ? 'scale(1) rotate(0deg)' : `scale(0) rotate(${initialRotation}deg)`;
+      marker.style.opacity = String(selected ? exitStartOpacity : enterStartOpacity);
+      marker.style.filter = softGlow;
+      markerHasShown.current = selected;
+      if (!selected) setMarkerMounted(false);
+    };
+  }, [detailSelected, markerMounted]);
   const statusText = eventEnums.statuses[status][locale];
   const serial = event.serial?.[locale]?.trim();
   const tags = event.tags ?? [];
@@ -609,9 +820,16 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
     onFocusItem(event.key);
   }, [event.key, onFocusItem, onInterrupt]);
 
-  return <button
+  const activateItem = useCallback(() => {
+    selectItem();
+    onActivate(event.key);
+  }, [event.key, onActivate, selectItem]);
+
+  return <>
+  <button
+    ref={itemRef}
     type="button"
-    className={`${itemClassName} EventItem is-${status}${focused ? ' is-focused' : ''}${backgroundSource ? ' has-background' : ''}`}
+    className={`${itemClassName} EventItem is-${status}${focused ? ' is-focused' : ''}${detailSelected ? ' is-detail-selected' : ''}${backgroundSource ? ' has-background' : ''}`}
     data-event-key={event.key}
     aria-pressed={focused}
     onFocus={selectItem}
@@ -622,7 +840,7 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
     onKeyDown={onKeyDown}
     onKeyUp={onKeyUp}
     onBlur={(event) => { if (activeKey.current) { activeKey.current = null; release(event.currentTarget); } }}
-    onClick={selectItem}
+    onClick={activateItem}
   >
     {backgroundSource && <img className="EventBackground" src={backgroundSource} alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" style={imageStyle} />}
     <span className="LiveShowStatus"><span className="DateText">{formatDate(event.displayDate)}</span></span>
@@ -637,5 +855,14 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
       </span>}
     </span>
     <span className="StatusStamp">{statusText}</span>
-  </button>;
+  </button>
+  {markerMounted && createPortal(
+    <span ref={markerAnchorRef} className="EventDetailMarkerAnchor" aria-hidden="true">
+      <span ref={detailMarkerRef} className="EventDetailMarker">
+        <img src={`data:image/svg+xml;base64,${detailMarkerSvgBase64}`} alt="" draggable={false} />
+      </span>
+    </span>,
+    document.body,
+  )}
+  </>;
 });

@@ -39,9 +39,27 @@
 - 以实际活动高度计算滚动范围，不插入首尾占位空白。内容可滚动时，底部极限为最后一条活动的底边。
 - 每次展开列表时，以第一个非 Past 为终点；如果全部为 Past，则以最后一项为终点。从终点向前最多取 `--event-focus-spin-max-items` 项作为本轮焦点序列。
 - 起始 Item 按同一规则定位：能居中就居中，超出滚动边界则停在顶部或底部。随后焦点切换与滚动同步进行，持续时间按实际经过的 Item 数缩放。
-- `--event-focus-spin-duration` 和 `--event-focus-spin-ease-power` 控制轮播总时长与先快后慢的缓动。滚动跟随同一动画时间轴，末项居中后直接停稳，不做额外回弹。
+- `--event-focus-spin-duration` 和 `--event-focus-spin-ease` 控制轮播总时长与 cubic-bezier 缓动；默认曲线先慢、中段快、末段慢。滚动跟随同一动画时间轴，末项居中后直接停稳，不做额外回弹。
 - 展开列表时立刻开始轮播，不等待 Area 展开动画结束。活动列表为空时不聚焦任何项目；启用减少动态效果时直接定位并聚焦终点。
-- 手动滚动只保存位置。鼠标实际悬停、点击和键盘聚焦仍可选择活动；切换 Tab 保留状态。
+- 手动滚动只保存位置。鼠标实际悬停、点击和键盘聚焦仍可选择活动；普通浏览时切换 Tab 保留状态。详情打开时切离 Tab 会清空详情选择、焦点及临时动画状态；返回后保留展开的 Area，重新播放列表展开滚动。
 - 状态逻辑与样式统一使用小写 `past`、`ongoing`、`upcoming`；显示文案通过枚举的 `en`、`zh` 修改。
 - 活动当地日期结束后为 Past；开始前 7 天起至活动结束前为 Ongoing（含当天），更远的活动为 Upcoming。状态刷新定时器会在进入 7 天范围和活动结束时更新，后台恢复时立即校正。
 - 按压回弹只改变相对焦点尺寸的偏移。回弹过程中失去或获得焦点时，基础尺寸继续独立过渡，释放结束的偏移归零，不会跳回释放时记录的尺寸。
+
+## Item 详情
+
+- 点击 Item 打开空白详情区；详情打开时再点同一 Item 会关闭，点另一 Item 会切换详情目标。鼠标悬停只改变焦点，不切换详情。
+- 面板首次显示从页面右侧屏外进入；开关共用 `--event-detail-shift-duration`、`--event-detail-shift-ease`，卡片、面板和列表滚动使用同一起始时间。`data-open` 仅表示语义状态，不设置面板的动画起止样式。
+- `tokens.css` 的 `--event-detail-left-ratio`、`--event-detail-right-inset-ratio` 控制详情区左右边界；`--event-detail-best-rows`、`--event-detail-best-aspect-width`、`--event-detail-best-aspect-height` 控制最佳尺寸。
+- `--event-detail-shift-range-rows` 与 `--event-detail-shift-power` 控制被选 Item 与邻近 Item 的非线性左移衰减；`--event-detail-card-left-inset` 控制被选卡片目标左边距。
+- `--event-detail-selected-opacity` 控制当前打开详情的 Item 卡片透明度。
+- `--event-detail-marker-enter-start-opacity`、`--event-detail-marker-exit-start-opacity` 分别控制三角指示器入场、退场的起始透明度，默认 `1`、`0`，范围 `0–1`；同时作为反向动画的对应终点。动画中途反向时沿用当前透明度，保持连续。
+- 点击卡片时显示左侧 base64 三角指示器，重复点击或改选其他卡片时反向收回；动画中途再次切换会反向当前动画。`--event-detail-marker-width`、`--event-detail-marker-height`、`--event-detail-marker-edge-overlap`、`--event-detail-marker-initial-angle`、`--event-detail-marker-overshoot` 和 `--event-detail-marker-duration` 控制尺寸、边缘重叠、起始角度与 elastic 动画；`--event-detail-marker-breathe-*` 控制轮廓呼吸光。
+- `--event-detail-shift-duration`、`--event-detail-shift-ease` 控制详情开关动画；详情已经打开时切换卡片使用 `--event-detail-item-switch-duration`、`--event-detail-item-switch-ease`。`--event-detail-slide-gap` 控制详情层离屏距离。详情层只由 WAAPI 驱动，不叠加 CSS 过渡。
+- `--event-detail-complete-time-percent` 控制详情开关及卡片切换的完成时间百分比，默认 `85%`。到达原始时长的该比例后，卡片、详情面板和滚动条立即提交到最终位置，并解除交互锁；关闭详情时同时恢复列表高度。阈值前保留原缓动速度，`100%` 完整播放，`0%` 直接完成，越界值限制在 0–100%，无效值使用 85%。
+- `--event-detail-feather-distance` 控制详情层边缘羽化宽度；`--event-detail-feather-gradient-x`、`--event-detail-feather-gradient-y` 可分别调整四周的渐变过渡。
+- 最佳容器高度按 Area 中实际卡片高度与间距计算；短列表会扩展并在容器内垂直居中，长列表仍在自己的滚动范围内滚动。
+
+## 粒子截图开关
+
+- `src/app/animationSettings.ts` 的 `PARTICLE_SNAPSHOTS_ENABLED` 暂设为 `false`：停用后台截图、截图观察器与定时器、切 Tab 截图及粒子离场效果。恢复时改为 `true`。

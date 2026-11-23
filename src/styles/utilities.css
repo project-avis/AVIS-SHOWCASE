@@ -34,6 +34,7 @@
 .TopicContainer { position: relative; width: 100%; height: 100svh; overflow: hidden; isolation: isolate; }
 .TopicTab { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(var(--nav-height) + env(safe-area-inset-top)) 24px 24px; }
 .TopicTab.EventTab { display: block; padding: var(--event-content-top) 2.2vw calc(var(--player-disc-size) + var(--player-axis-bottom) + 20px); }
+.TopicTab.is-capturing { z-index: 2; }
 .TopicTab[hidden] { display: none; }
 .TopicTab h1 { width: min(72vw, 820px); margin: 0; color: #e8e7e2; font-family: var(--font-family-page-content); font-size: clamp(28px, 5vw, 64px); font-weight: 430; line-height: 1.25; text-align: center; }
 .TopicTab.is-transitioning { animation: content-appear 300ms cubic-bezier(.16, 1, .3, 1) both; }

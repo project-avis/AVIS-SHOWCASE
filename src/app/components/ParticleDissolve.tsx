@@ -4,6 +4,7 @@ export type PageSnapshot = {
   canvas: HTMLCanvasElement;
   rect: { x: number; y: number; width: number; height: number };
   rgbEdges?: Array<{ x: number; y: number; width: number; height: number; borderWidth: number }>;
+  excludedRects?: Array<{ x: number; y: number; width: number; height: number }>;
 };
 
 type Particle = { x: number; y: number; vx: number; vy: number; seed: number; life: number; size: number; color: string };
@@ -36,9 +37,15 @@ export function ParticleDissolve({ snapshot, duration = 1050, onComplete }: { sn
     const particles: Particle[] = [];
     const addParticle = (x: number, y: number) => {
       if (x < 0 || y < 0 || x >= snapshot.canvas.width || y >= snapshot.canvas.height) return;
+      if ((snapshot.excludedRects ?? []).some((rect) => {
+        const cssX = x / sourceScale;
+        const cssY = y / sourceScale;
+        return cssX >= rect.x && cssX < rect.x + rect.width && cssY >= rect.y && cssY < rect.y + rect.height;
+      })) return;
       const offset = (y * snapshot.canvas.width + x) * 4;
       const alpha = pixels.data[offset + 3];
       if (alpha < 40) return;
+      if (Math.max(pixels.data[offset], pixels.data[offset + 1], pixels.data[offset + 2]) < 24) return;
       const angle = Math.random() * Math.PI * 2;
       const speed = 35 + Math.random() * 125;
       particles.push({

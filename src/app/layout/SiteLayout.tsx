@@ -7,6 +7,7 @@ import type { PageSnapshot } from '../components/ParticleDissolve';
 import { TopNav } from '../components/TopNav';
 import type { Locale, PageId } from '../types';
 import { useRuntimeController } from '../runtime/RuntimeContext';
+import { PARTICLE_SNAPSHOTS_ENABLED } from '../animationSettings';
 
 type SiteLayoutProps = { renderPage: (page: PageId, locale: Locale) => ReactNode };
 
@@ -26,11 +27,41 @@ const pageIds: PageId[] = ['home', 'band', 'event', 'about'];
 
 const pageTransitionDuration = 1050;
 
+function capturePageSnapshot(tab: HTMLElement): Promise<PageSnapshot> {
+  const rect = tab.getBoundingClientRect();
+  const rgbEdges = [...tab.querySelectorAll<HTMLElement>('.EventItem.is-ongoing')].map((item) => {
+    const bounds = item.getBoundingClientRect();
+    return {
+      x: bounds.left - rect.left,
+      y: bounds.top - rect.top,
+      width: bounds.width,
+      height: bounds.height,
+      borderWidth: Number.parseFloat(getComputedStyle(item).getPropertyValue('--event-item-outline-width')) || 1,
+    };
+  });
+  const excludedRects = [...tab.querySelectorAll<HTMLElement>('.EventDetailContainer[data-open="true"]')]
+    .filter((panel) => panel.childElementCount === 0 && !panel.textContent?.trim())
+    .map((panel) => {
+      const bounds = panel.getBoundingClientRect();
+      return { x: bounds.left - rect.left, y: bounds.top - rect.top, width: bounds.width, height: bounds.height };
+    });
+  return html2canvas(tab, {
+    backgroundColor: null,
+    logging: false,
+    scale: Math.min(window.devicePixelRatio || 1, .85),
+    useCORS: true,
+    windowWidth: window.innerWidth,
+    windowHeight: window.innerHeight,
+    onclone: (clonedDocument) => clonedDocument.querySelectorAll<HTMLElement>('.EventItem.is-ongoing').forEach((item) => item.classList.add('snapshot-rgb')),
+  }).then((canvas) => ({ canvas, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, rgbEdges, excludedRects }));
+}
+
 export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const runtime = useRuntimeController();
   const [activePage, setActivePage] = useState<PageId>('home');
   const [locale, setLocale] = useState<Locale>('en');
   const [outgoingPage, setOutgoingPage] = useState<PageSnapshot | null>(null);
+  const [capturingPage, setCapturingPage] = useState<PageId | null>(null);
   const tabRefs = useRef<Partial<Record<PageId, HTMLElement>>>({});
   const snapshotCache = useRef<Partial<Record<PageId, PageSnapshot>>>({});
   const snapshotTimer = useRef(0);
@@ -39,12 +70,15 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const capturePending = useRef(false);
   const scheduleSnapshotRef = useRef<(page: PageId) => void>(() => undefined);
   const activePageRef = useRef<PageId>('home');
+  const transitionGeneration = useRef(0);
   const finishTransition = useCallback(() => setOutgoingPage(null), []);
 
   const scheduleSnapshot = useCallback((page: PageId) => {
+    if (!PARTICLE_SNAPSHOTS_ENABLED) return;
     window.clearTimeout(snapshotTimer.current);
     const generation = ++snapshotGeneration.current;
     snapshotTimer.current = window.setTimeout(() => {
+      if (!PARTICLE_SNAPSHOTS_ENABLED) return;
       if (generation !== snapshotGeneration.current || activePageRef.current !== page) return;
       const tab = tabRefs.current[page];
       if (!tab || tab.hidden) return;
@@ -147,19 +181,33 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   scheduleSnapshotRef.current = scheduleSnapshot;
 
   useEffect(() => {
+    if (!PARTICLE_SNAPSHOTS_ENABLED) return;
     const page = activePage;
     const tab = tabRefs.current[page];
     if (!tab) return;
 
     const schedule = () => scheduleSnapshot(page);
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => {
+        const target = record.target instanceof Element ? record.target : record.target.parentElement;
+        if (target?.closest('.EventArea.has-detail')) return false;
+        if (record.type !== 'attributes' || record.attributeName !== 'style') return true;
+        return !target?.closest('.EventArea.is-detail-moving');
+      })) schedule();
+    });
     observer.observe(tab, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] });
-    tab.addEventListener('scroll', schedule, true);
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.EventArea.has-detail')) return;
+      if (target instanceof Element && target.closest('.EventArea.is-detail-moving')) return;
+      schedule();
+    };
+    tab.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', schedule);
     schedule();
     return () => {
       observer.disconnect();
-      tab.removeEventListener('scroll', schedule, true);
+      tab.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', schedule);
       window.clearTimeout(snapshotTimer.current);
       snapshotGeneration.current += 1;
@@ -168,11 +216,35 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
 
   const navigate = (nextPage: PageId) => {
     if (runtime.isSuspended() || nextPage === activePageRef.current) return;
+    if (!PARTICLE_SNAPSHOTS_ENABLED) {
+      window.clearTimeout(snapshotTimer.current);
+      snapshotGeneration.current += 1;
+      transitionGeneration.current += 1;
+      setCapturingPage(null);
+      setOutgoingPage(null);
+      activePageRef.current = nextPage;
+      setActivePage(nextPage);
+      return;
+    }
+    const currentPage = activePageRef.current;
+    const currentTab = tabRefs.current[currentPage];
+    const transitionId = ++transitionGeneration.current;
+    const capture = currentTab ? capturePageSnapshot(currentTab) : null;
     window.clearTimeout(snapshotTimer.current);
     snapshotGeneration.current += 1;
-    setOutgoingPage(snapshotCache.current[activePageRef.current] ?? null);
+    setOutgoingPage(snapshotCache.current[currentPage] ?? null);
+    setCapturingPage(currentPage);
     activePageRef.current = nextPage;
     setActivePage(nextPage);
+    void capture?.then((snapshot) => {
+      snapshotCache.current[currentPage] = snapshot;
+      if (transitionGeneration.current !== transitionId || activePageRef.current !== nextPage) return;
+      setCapturingPage(null);
+      setOutgoingPage(snapshot);
+    }).catch((error: unknown) => {
+      console.error(`Unable to capture the ${currentPage} tab before transition.`, error);
+      if (transitionGeneration.current === transitionId) setCapturingPage(null);
+    });
   };
 
   const title = pageTitles[activePage][locale];
@@ -188,15 +260,15 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
           <section
             key={page}
             ref={(node) => { if (node) tabRefs.current[page] = node; else delete tabRefs.current[page]; }}
-            className={`TopicTab ${tabClasses[page]}${activePage === page && outgoingPage ? ' is-transitioning' : ''}`}
+            className={`TopicTab ${tabClasses[page]}${activePage === page && outgoingPage ? ' is-transitioning' : ''}${capturingPage === page ? ' is-capturing' : ''}`}
             aria-label={pageTitles[page][locale]}
-            hidden={activePage !== page}
+            hidden={activePage !== page && capturingPage !== page}
           >
-            {activePage === page ? renderPage(page, locale) : null}
+            {activePage === page || capturingPage === page ? renderPage(page, locale) : null}
           </section>
         ))}
       </main>
-      {outgoingPage && <ParticleDissolve snapshot={outgoingPage} duration={pageTransitionDuration} onComplete={finishTransition} />}
+      {PARTICLE_SNAPSHOTS_ENABLED && outgoingPage && <ParticleDissolve snapshot={outgoingPage} duration={pageTransitionDuration} onComplete={finishTransition} />}
       <GlobalPlayer locale={locale} />
     </div>
   );

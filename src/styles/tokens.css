@@ -33,8 +33,6 @@
   --font-family-event-status: var(--font-family-bold);
   --font-family-event-location: "English Title", "Chinese Text1", Helvetica, Arial, sans-serif;
   --font-family-event-serial: var(--font-family-base);
-  --event-container-width: 86vw;
-  --event-container-max-width: 1360px;
   --event-title-size: 40px;
   --event-title-icon-size: 25px;
   --event-title-weight: 550;
@@ -73,8 +71,9 @@
   --event-title-background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .018) 45%, rgba(255, 255, 255, .045) 100%);
   --event-title-color: #777875;
   --event-title-active-color: #f1f0ec;
-  --event-toggle-duration: 480ms;
+  --event-toggle-duration: 400ms;
   --event-toggle-ease: cubic-bezier(.22, 1, .36, 1);
+  /* 自定义滚动条 */
   --event-list-vertical-padding: 8px;
   --event-list-side-padding: 20px;
   --event-list-background: linear-gradient(180deg, rgba(255, 255, 255, .012), transparent 28%, rgba(255, 255, 255, .008));
@@ -136,7 +135,7 @@
   /* 焦点轮播与滚动跟随 */
   --event-focus-spin-max-items: 8;
   --event-focus-spin-duration: 800ms;
-  --event-focus-spin-ease-power: 2;
+  --event-focus-spin-ease: cubic-bezier(.42,0,.58,1);
   --event-focus-scroll-settle-duration: 0ms;
   /* 卡片触觉反馈 */
   --event-press-duration: 100ms;
@@ -149,7 +148,41 @@
   --event-release-rebound-y: 1.025;
   --event-release-duration: 650ms;
   --event-release-ease: cubic-bezier(.34,1.65,.64,1);
-
+  /* 详情页面动画 */
+  --event-detail-left-ratio: .4;
+  --event-detail-right-inset-ratio: .022;
+  --event-detail-card-left-inset: 40px;
+  --event-detail-selected-opacity: 1;
+  --event-detail-marker-width: 28px;
+  --event-detail-marker-height: 24px;
+  --event-detail-marker-edge-overlap: -10px;
+  --event-detail-marker-initial-angle: -180deg;
+  --event-detail-marker-overshoot: 1;
+  --event-detail-marker-duration: 500ms;
+  --event-detail-marker-ease: cubic-bezier(.22,0.5,.36,0.5);
+  --event-detail-marker-enter-start-opacity: 0.5;
+  --event-detail-marker-exit-start-opacity: 1;
+  --event-detail-marker-breathe-duration: 0.7s;
+  --event-detail-marker-glow-soft: 2px;
+  --event-detail-marker-glow-strong: 9px;
+  --event-detail-best-rows: 7;
+  --event-detail-best-aspect-width: 16;
+  --event-detail-best-aspect-height: 9;
+  --event-detail-shift-range-rows: 3;
+  --event-detail-shift-power: 2;
+  --event-detail-shift-duration: 600ms;
+  --event-detail-shift-ease: cubic-bezier(.22,1,.36,1);
+  --event-detail-item-switch-duration: 360ms;
+  --event-detail-item-switch-ease: cubic-bezier(.22,1,.36,1);
+  --event-detail-complete-time-percent: 70%;
+  /* 详情页面 */
+  --event-container-width: 86vw;
+  --event-container-max-width: 1360px;
+  --event-detail-slide-gap: 24px;
+  --event-detail-background: #050505;
+  --event-detail-feather-distance: 24px;
+  --event-detail-feather-gradient-x: linear-gradient(90deg, transparent 0%, #000 var(--event-detail-feather-distance), #000 calc(100% - var(--event-detail-feather-distance)), transparent 100%);
+  --event-detail-feather-gradient-y: linear-gradient(180deg, transparent 0%, #000 var(--event-detail-feather-distance), #000 calc(100% - var(--event-detail-feather-distance)), transparent 100%);
 
   /* 全局播放器 */
   --player-width: 60vw;
@@ -176,6 +209,9 @@
 @media (max-width: 700px) {
   :root {
     --event-container-width: 94vw;
+    --event-detail-left-ratio: .18;
+    --event-detail-card-left-inset: 6px;
+    --event-detail-slide-gap: 12px;
     --event-scrollbar-gutter: 18px;
     --event-scrollbar-thumb-width: 4px;
     --event-content-top: calc(var(--topbar-height) + 36px);
