@@ -1,2 +1,4 @@
 allowBuilds:
   esbuild: true
+cacheDir: ./.pnpm-cache
+storeDir: ./.pnpm-store

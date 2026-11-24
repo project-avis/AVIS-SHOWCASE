@@ -1,4 +1,7 @@
 node_modules/
 dist/
 .pnpm-store/
+.pnpm-cache/
+.vite-cache/
 *.tsbuildinfo
+.next-env.d.ts

@@ -8,6 +8,8 @@ import { TopNav } from '../components/TopNav';
 import type { Locale, PageId } from '../types';
 import { useRuntimeController } from '../runtime/RuntimeContext';
 import { PARTICLE_SNAPSHOTS_ENABLED } from '../animationSettings';
+import { ContentLayer } from '../../features/visual/ContentLayer';
+import { FSBGLayer } from '../../features/visual/FSBGLayer';
 
 type SiteLayoutProps = { renderPage: (page: PageId, locale: Locale) => ReactNode };
 
@@ -250,26 +252,31 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const title = pageTitles[activePage][locale];
 
   return (
-    <div className="page-shell">
-      <TopNav activePage={activePage} locale={locale} onNavigate={navigate} onLocaleChange={setLocale} />
-      <div className="section-heading" key={`title-${activePage}-${locale}`}>
-        <div className="section-heading-label" data-text={title}>{title}</div>
-      </div>
-      <main className="TopicContainer" aria-live="polite">
-        {pageIds.map((page) => (
-          <section
-            key={page}
-            ref={(node) => { if (node) tabRefs.current[page] = node; else delete tabRefs.current[page]; }}
-            className={`TopicTab ${tabClasses[page]}${activePage === page && outgoingPage ? ' is-transitioning' : ''}${capturingPage === page ? ' is-capturing' : ''}`}
-            aria-label={pageTitles[page][locale]}
-            hidden={activePage !== page && capturingPage !== page}
-          >
-            {activePage === page || capturingPage === page ? renderPage(page, locale) : null}
-          </section>
-        ))}
-      </main>
-      {PARTICLE_SNAPSHOTS_ENABLED && outgoingPage && <ParticleDissolve snapshot={outgoingPage} duration={pageTransitionDuration} onComplete={finishTransition} />}
-      <GlobalPlayer locale={locale} />
-    </div>
+    <>
+      <FSBGLayer />
+      <ContentLayer>
+        <div className="page-shell">
+          <TopNav activePage={activePage} locale={locale} onNavigate={navigate} onLocaleChange={setLocale} />
+          <div className="section-heading" key={`title-${activePage}-${locale}`}>
+            <div className="section-heading-label" data-text={title}>{title}</div>
+          </div>
+          <main className="TopicContainer" aria-live="polite">
+            {pageIds.map((page) => (
+              <section
+                key={page}
+                ref={(node) => { if (node) tabRefs.current[page] = node; else delete tabRefs.current[page]; }}
+                className={`TopicTab ${tabClasses[page]}${activePage === page && outgoingPage ? ' is-transitioning' : ''}${capturingPage === page ? ' is-capturing' : ''}`}
+                aria-label={pageTitles[page][locale]}
+                hidden={activePage !== page && capturingPage !== page}
+              >
+                {activePage === page || capturingPage === page ? renderPage(page, locale) : null}
+              </section>
+            ))}
+          </main>
+          {PARTICLE_SNAPSHOTS_ENABLED && outgoingPage && <ParticleDissolve snapshot={outgoingPage} duration={pageTransitionDuration} onComplete={finishTransition} />}
+          <GlobalPlayer locale={locale} />
+        </div>
+      </ContentLayer>
+    </>
   );
 }

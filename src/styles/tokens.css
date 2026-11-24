@@ -12,6 +12,10 @@
   --ink: #f1f0ec;
   --muted: #72716e;
   --accent: #d9ff57;
+  --site-scale: 1;
+  --site-viewport-height: calc(100svh / var(--site-scale));
+  --fsbg-opacity: 0.2;
+  --content-layer-opacity: 1;
 
   /* 导航栏 */
   --nav-height: 88px;
@@ -151,7 +155,7 @@
   /* 详情页面动画 */
   --event-detail-left-ratio: .4;
   --event-detail-right-inset-ratio: .022;
-  --event-detail-card-left-inset: 40px;
+  --event-detail-card-left-inset: 20px;
   --event-detail-selected-opacity: 1;
   --event-detail-marker-width: 28px;
   --event-detail-marker-height: 24px;
@@ -204,6 +208,12 @@
   --player-track-height: 3px;
   --player-thumb-size: 10px;
   --player-rotation-duration: 18s;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --site-viewport-height: calc(100dvh / var(--site-scale));
+  }
 }
 
 @media (max-width: 700px) {

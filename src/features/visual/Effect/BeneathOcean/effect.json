@@ -1,0 +1,31 @@
+{
+  "name": "BeneathOcean",
+  "type": "shader",
+  "layers": [
+    {
+      "id": "ocean-surface",
+      "type": "shader",
+      "source": "main.shader",
+      "blendMode": "normal",
+      "opacity": 1
+    }
+  ],
+  "postProcessing": [],
+  "controls": {
+    "waveSpeed": 0.5,
+    "waveAmplitude": 1,
+    "raySteps": { "desktop": 16, "mobile": 10 },
+    "waveOctaves": { "desktop": 3, "mobile": 2 },
+    "fbmOctaves": { "desktop": 5, "mobile": 3 },
+    "maxPixelRatio": { "desktop": 1.5, "mobile": 1.2 },
+    "lightShaftIntensity": 0.8,
+    "bubbleIntensity": 1,
+    "bubbleScale": 12,
+    "vignetteIntensity": 0.3,
+    "seaColor": [0.043, 0.322, 0.557],
+    "highlightColor": [0.059, 0.471, 0.596],
+    "lightColor": [0.882, 0.902, 0.784]
+  },
+  "license": "CC BY-NC-SA 3.0",
+  "attribution": "Adapted from the shader supplied by greenbird10; inspired by Alexander Alekseev's Seascape and Inigo Quilez's vignette work."
+}
