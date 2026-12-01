@@ -15,9 +15,9 @@ type SiteLayoutProps = { renderPage: (page: PageId, locale: Locale) => ReactNode
 
 const pageTitles: Record<PageId, Record<Locale, string>> = {
   home: { en: '', zh: '' },
-  band: { en: 'BAND', zh: '樂隊' },
-  event: { en: 'EVENT', zh: '日程 & 活動' },
-  about: { en: 'ABOUT', zh: '企劃介紹' },
+  band: { en: 'SONG', zh: '曲目' },
+  event: { en: 'EVENT', zh: '活動' },
+  about: { en: 'PROJECT', zh: '企劃' },
 };
 const tabClasses: Record<PageId, string> = {
   home: 'HomeTab',
@@ -31,16 +31,6 @@ const pageTransitionDuration = 1050;
 
 function capturePageSnapshot(tab: HTMLElement): Promise<PageSnapshot> {
   const rect = tab.getBoundingClientRect();
-  const rgbEdges = [...tab.querySelectorAll<HTMLElement>('.EventItem.is-ongoing')].map((item) => {
-    const bounds = item.getBoundingClientRect();
-    return {
-      x: bounds.left - rect.left,
-      y: bounds.top - rect.top,
-      width: bounds.width,
-      height: bounds.height,
-      borderWidth: Number.parseFloat(getComputedStyle(item).getPropertyValue('--event-item-outline-width')) || 1,
-    };
-  });
   const excludedRects = [...tab.querySelectorAll<HTMLElement>('.EventDetailContainer[data-open="true"]')]
     .filter((panel) => panel.childElementCount === 0 && !panel.textContent?.trim())
     .map((panel) => {
@@ -54,14 +44,13 @@ function capturePageSnapshot(tab: HTMLElement): Promise<PageSnapshot> {
     useCORS: true,
     windowWidth: window.innerWidth,
     windowHeight: window.innerHeight,
-    onclone: (clonedDocument) => clonedDocument.querySelectorAll<HTMLElement>('.EventItem.is-ongoing').forEach((item) => item.classList.add('snapshot-rgb')),
-  }).then((canvas) => ({ canvas, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, rgbEdges, excludedRects }));
+  }).then((canvas) => ({ canvas, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, excludedRects }));
 }
 
 export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const runtime = useRuntimeController();
   const [activePage, setActivePage] = useState<PageId>('home');
-  const [locale, setLocale] = useState<Locale>('en');
+  const [locale, setLocale] = useState<Locale>('zh');
   const [outgoingPage, setOutgoingPage] = useState<PageSnapshot | null>(null);
   const [capturingPage, setCapturingPage] = useState<PageId | null>(null);
   const tabRefs = useRef<Partial<Record<PageId, HTMLElement>>>({});
@@ -103,9 +92,9 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
         }
         return bounds;
       };
-      const eventItems = [...tab.querySelectorAll<HTMLElement>('.EventItem')].filter((item) => {
+      tab.querySelectorAll<HTMLElement>('.EventItem').forEach((item) => {
         const itemRect = item.getBoundingClientRect();
-        if (itemRect.width === 0 || itemRect.height === 0) return false;
+        if (itemRect.width === 0 || itemRect.height === 0) return;
         let left = Math.max(itemRect.left, 0, rect.left);
         let top = Math.max(itemRect.top, 0, rect.top);
         let right = Math.min(itemRect.right, window.innerWidth, rect.right);
@@ -119,25 +108,13 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
           right = Math.min(right, bounds.right);
           bottom = Math.min(bottom, bounds.bottom);
         }
-        if (right <= left || bottom <= top) return false;
+        if (right <= left || bottom <= top) return;
         const key = item.dataset.eventKey ?? '';
         const list = item.closest<HTMLElement>('.EventScrollList');
-        if (!key || !list) return false;
+        if (!key || !list) return;
         visibleEventKeys.add(key);
         eventLayouts.set(key, { listId: list.id, top: item.offsetTop, left: item.offsetLeft, width: item.offsetWidth });
         listHeights.set(list.id, list.scrollHeight);
-        return true;
-      });
-      const rgbEdges = eventItems.filter((item) => item.classList.contains('is-ongoing')).map((item) => {
-        const itemRect = item.getBoundingClientRect();
-        const borderWidth = Number.parseFloat(getComputedStyle(item).getPropertyValue('--event-item-outline-width')) || 1;
-        return {
-          x: itemRect.left - rect.left,
-          y: itemRect.top - rect.top,
-          width: itemRect.width,
-          height: itemRect.height,
-          borderWidth,
-        };
       });
       void html2canvas(tab, {
         backgroundColor: null,
@@ -163,12 +140,11 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
               item.style.width = `${layout.width}px`;
               item.style.margin = '0';
             }
-            if (item.classList.contains('is-ongoing')) item.classList.add('snapshot-rgb');
           });
         },
       }).then((canvas) => {
         if (generation !== snapshotGeneration.current || activePageRef.current !== page || tab.hidden) return;
-        snapshotCache.current[page] = { canvas, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, rgbEdges };
+        snapshotCache.current[page] = { canvas, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } };
       }).catch((error: unknown) => {
         console.error(`Unable to render the ${page} tab snapshot.`, error);
       }).finally(() => {
@@ -252,7 +228,7 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const title = pageTitles[activePage][locale];
 
   return (
-    <>
+    <div className="site-stage">
       <FSBGLayer />
       <ContentLayer>
         <div className="page-shell">
@@ -277,6 +253,6 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
           <GlobalPlayer locale={locale} />
         </div>
       </ContentLayer>
-    </>
+    </div>
   );
 }

@@ -1,6 +1,16 @@
-@property --event-border-angle {
+@property --event-stamp-hue {
   syntax: '<angle>';
   initial-value: 0deg;
+  inherits: false;
+}
+@property --event-detail-glow-distance {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: false;
+}
+@property --event-detail-glow-color {
+  syntax: '<color>';
+  initial-value: transparent;
   inherits: false;
 }
 .AreaLists {
@@ -127,15 +137,12 @@
   --event-detail-shift-x: 0px;
   --event-detail-shift-y: 0px;
   position: relative;
-  display: grid;
+  display: block;
   flex: 0 0 auto;
-  grid-template-columns: var(--event-status-width) minmax(0, 1fr);
-  align-items: stretch;
   width: 100%;
   min-height: var(--event-item-height);
   padding: 0;
-  overflow: hidden;
-  clip-path: inset(0 round var(--event-item-radius));
+  overflow: visible;
   border: 0;
   border-radius: var(--event-item-radius);
   background-color: var(--black);
@@ -150,8 +157,20 @@
   contain: layout style;
   transition: transform var(--event-focus-duration) var(--event-focus-ease), scale var(--event-release-duration) var(--event-release-ease), color var(--event-state-duration) ease, opacity var(--event-state-duration) ease;
 }
+.EventItemClip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: inherit;
+  grid-template-columns: var(--event-status-width) minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+  clip-path: inset(0 round var(--event-item-radius));
+  border-radius: inherit;
+}
 .EventItem::after {
   position: absolute;
+  z-index: 2;
   inset: 0;
   padding: var(--event-item-outline-width);
   border-radius: inherit;
@@ -198,12 +217,29 @@
   opacity: 1;
 }
 .EventItem.is-focused:not(.has-background) { --event-item-background: var(--event-focus-background); }
-.EventItem.is-detail-selected { opacity: var(--event-detail-selected-opacity); }
+.EventItem.is-detail-selected {
+  z-index: 2;
+  opacity: var(--event-detail-selected-opacity);
+}
+.EventItem.is-detail-selected::after {
+  padding: var(--event-item-outline-width);
+  background: var(--event-item-outline);
+  opacity: 1;
+}
+.EventItemSelectionGlow {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: var(--event-item-radius);
+  box-shadow: 0 0 var(--event-detail-glow-distance) var(--event-detail-glow-color);
+  animation: event-detail-breathe var(--event-detail-marker-breathe-duration) ease-in-out infinite alternate;
+  pointer-events: none;
+}
 .EventDetailMarkerAnchor {
-  position: fixed;
-  z-index: 2147483647;
-  top: 0;
-  left: 0;
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: var(--event-detail-marker-edge-overlap);
   width: var(--event-detail-marker-width);
   height: var(--event-detail-marker-height);
   translate: 0 -50%;
@@ -225,15 +261,9 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  animation: event-detail-marker-breathe var(--event-detail-marker-breathe-duration) ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 var(--event-detail-glow-distance) var(--event-detail-glow-color));
+  animation: event-detail-breathe var(--event-detail-marker-breathe-duration) ease-in-out infinite alternate;
 }
-@keyframes event-detail-marker-breathe {
-  from { filter: drop-shadow(0 0 var(--event-detail-marker-glow-soft) rgba(228, 224, 205, .34)); }
-  to { filter: drop-shadow(0 0 var(--event-detail-marker-glow-strong) rgba(248, 242, 215, .9)); }
-}
-.EventItem.is-ongoing::after { background: conic-gradient(from var(--event-border-angle), var(--event-rgb-colors)); animation: event-rgb-border var(--event-rgb-duration) linear infinite; opacity: var(--event-rgb-opacity); }
-.EventItem.is-ongoing.is-focused::after { opacity: 1; }
-.EventItem.is-ongoing.snapshot-rgb::after { background: linear-gradient(90deg, var(--event-rgb-colors)); animation: none; }
 .EventDetailContainer {
   position: absolute;
   z-index: 5;
@@ -270,6 +300,17 @@
   transition: opacity var(--event-state-duration) ease;
 }
 .EventItem.is-focused .StatusStamp { opacity: var(--event-status-stamp-focused-opacity); }
+.EventItem.is-ongoing .StatusStamp { opacity: 1; }
+.StatusStampCharacter {
+  display: inline-block;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke-width: var(--event-ongoing-stamp-stroke-width);
+  -webkit-text-stroke-color: hsl(var(--event-stamp-hue) 90% 66% / var(--event-ongoing-stamp-stroke-opacity));
+  animation: event-ongoing-stamp-wave var(--event-ongoing-stamp-rgb-duration) linear infinite;
+  animation-delay: calc(var(--event-stamp-index) * var(--event-ongoing-stamp-rgb-wave-delay) * -1);
+  animation-direction: reverse;
+}
 .LiveShowInfo { position: relative; display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: var(--event-info-gap); padding: var(--event-info-padding); padding-right: var(--event-info-padding-right); }
 .LocationText { min-width: 0; font-family: var(--font-family-event-location); font-size: var(--event-location-size); font-weight: var(--event-location-weight); line-height: var(--event-location-line-height); letter-spacing: var(--event-location-letter-spacing); overflow-wrap: anywhere; }
 .SerialText { flex: 0 0 auto; color: var(--event-serial-color); font-family: var(--font-family-event-serial); font-size: var(--event-serial-size); font-weight: var(--event-serial-weight); line-height: var(--event-serial-line-height); letter-spacing: var(--event-serial-letter-spacing); }
@@ -290,8 +331,21 @@
   transition: opacity var(--event-state-duration) ease;
 }
 .EventItem.is-focused .Tag { opacity: var(--event-tag-focused-opacity); }
-@keyframes event-rgb-border { to { --event-border-angle: 360deg; } }
+@keyframes event-ongoing-stamp-wave {
+  from { --event-stamp-hue: 0deg; }
+  to { --event-stamp-hue: 360deg; }
+}
+@keyframes event-detail-breathe {
+  from {
+    --event-detail-glow-distance: var(--event-detail-marker-glow-soft);
+    --event-detail-glow-color: var(--event-detail-marker-glow-soft-color);
+  }
+  to {
+    --event-detail-glow-distance: var(--event-detail-marker-glow-strong);
+    --event-detail-glow-color: var(--event-detail-marker-glow-strong-color);
+  }
+}
 @media (max-width: 700px), (hover: none) and (pointer: coarse) and (orientation: landscape) {
-  .EventItem { grid-template-columns: var(--event-status-width-mobile) minmax(0, 1fr); }
+  .EventItemClip { grid-template-columns: var(--event-status-width-mobile) minmax(0, 1fr); }
   .LiveShowInfo { gap: var(--event-info-gap-mobile); }
 }

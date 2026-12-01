@@ -5,3 +5,4 @@ dist/
 .vite-cache/
 *.tsbuildinfo
 .next-env.d.ts
+.transcripts/

@@ -31,11 +31,16 @@
 }
 
 @font-face {
+  font-family: "Universal Title";
+  src: url("../assets/fonts/SourceMing.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Universal Text";
   src: url("../assets/fonts/YouSheYuFeiTeJianKangTi.ttf") format("truetype");
   font-display: swap;
 }
-
 
 @font-face {
   font-family: "Status Text";

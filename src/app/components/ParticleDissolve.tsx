@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 export type PageSnapshot = {
   canvas: HTMLCanvasElement;
   rect: { x: number; y: number; width: number; height: number };
-  rgbEdges?: Array<{ x: number; y: number; width: number; height: number; borderWidth: number }>;
   excludedRects?: Array<{ x: number; y: number; width: number; height: number }>;
 };
 
@@ -63,28 +62,6 @@ export function ParticleDissolve({ snapshot, duration = 1050, onComplete }: { sn
     for (let y = 0; y < snapshot.canvas.height; y += step) {
       for (let x = 0; x < snapshot.canvas.width; x += step) {
         addParticle(x, y);
-      }
-    }
-
-    // The RGB stroke is thinner than the general particle grid, so sample its edges directly.
-    for (const edge of snapshot.rgbEdges ?? []) {
-      const left = Math.max(0, Math.floor(edge.x * sourceScale));
-      const top = Math.max(0, Math.floor(edge.y * sourceScale));
-      const right = Math.min(snapshot.canvas.width - 1, Math.ceil((edge.x + edge.width) * sourceScale) - 1);
-      const bottom = Math.min(snapshot.canvas.height - 1, Math.ceil((edge.y + edge.height) * sourceScale) - 1);
-      const stroke = Math.max(1, Math.round(edge.borderWidth * sourceScale / 2));
-      const stride = Math.max(1, Math.floor(step / 2));
-      for (let x = left + stroke; x < right - stroke; x += stride) {
-        for (let offset = 0; offset < stroke; offset += 1) {
-          addParticle(x, top + offset);
-          addParticle(x, bottom - offset);
-        }
-      }
-      for (let y = top + stroke; y < bottom - stroke; y += stride) {
-        for (let offset = 0; offset < stroke; offset += 1) {
-          addParticle(left + offset, y);
-          addParticle(right - offset, y);
-        }
       }
     }
 

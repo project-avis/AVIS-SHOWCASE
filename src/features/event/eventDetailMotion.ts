@@ -29,18 +29,24 @@ type Layout = {
   slideGap: number;
 };
 
-const layouts = new WeakMap<HTMLElement, Layout>();
-
-export function invalidateEventDetailLayout(list: HTMLElement) {
-  layouts.delete(list);
-}
-
 function measureLayout(area: HTMLElement, list: HTMLElement): Layout {
-  const cached = layouts.get(list);
-  if (cached) return cached;
   const style = getComputedStyle(area);
   const listStyle = getComputedStyle(list);
   const number = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+  const length = (name: string) => {
+    const raw = style.getPropertyValue(name).trim();
+    if (!raw) return 0;
+    if (/^[-+]?(?:\d*\.)?\d+px$/i.test(raw)) return Number.parseFloat(raw);
+    const probe = document.createElement('span');
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.marginLeft = raw;
+    area.append(probe);
+    const resolved = Number.parseFloat(getComputedStyle(probe).marginLeft);
+    probe.remove();
+    return Number.isFinite(resolved) ? resolved : 0;
+  };
   const items = [...list.children] as HTMLElement[];
   const gap = Number.parseFloat(listStyle.rowGap) || 0;
   const rowHeight = number('--event-item-height');
@@ -62,7 +68,7 @@ function measureLayout(area: HTMLElement, list: HTMLElement): Layout {
     availableHeight: Math.max(0, number('--event-list-viewport-height')),
     range: Math.max(1, (rowHeight + gap) * number('--event-detail-shift-range-rows')),
     power: Math.max(1, number('--event-detail-shift-power')),
-    safeInset: Math.max(0, number('--event-detail-card-left-inset')),
+    safeInset: length('--event-detail-card-left-inset'),
     scale: Math.max(1, number('--event-focus-scale-x')) * Math.max(1, number('--event-release-rebound-x')),
     pressExpansion: Math.max(0, number('--event-press-expand-x')),
     leftRatio: number('--event-detail-left-ratio'),
@@ -70,7 +76,6 @@ function measureLayout(area: HTMLElement, list: HTMLElement): Layout {
     aspect: number('--event-detail-best-aspect-width') / number('--event-detail-best-aspect-height'),
     slideGap: number('--event-detail-slide-gap'),
   };
-  layouts.set(list, layout);
   return layout;
 }
 

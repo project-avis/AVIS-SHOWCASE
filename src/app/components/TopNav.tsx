@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { navTabs, navUtilityLabels } from '../navigation';
 import type { Locale, PageId } from '../types';
 
 type TopNavProps = {
@@ -9,12 +10,13 @@ type TopNavProps = {
   onLocaleChange: (locale: Locale) => void;
 };
 
-const pages: { id: PageId; icon: string; label: Record<Locale, string> }[] = [
-  { id: 'home', icon: 'home', label: { en: 'Home', zh: '首页' } },
-  { id: 'band', icon: 'music', label: { en: 'Band', zh: '乐队' } },
-  { id: 'event', icon: 'calendar', label: { en: 'Event', zh: '活动' } },
-  { id: 'about', icon: 'info', label: { en: 'About', zh: '关于' } },
-];
+const LIKED_COOKIE = 'avis-liked';
+
+const readLiked = () => document.cookie.split(';').some((entry) => entry.trim() === `${LIKED_COOKIE}=1`);
+
+const writeLiked = (liked: boolean) => {
+  document.cookie = `${LIKED_COOKIE}=${liked ? 1 : 0}; Path=/; Max-Age=31536000; SameSite=Lax`;
+};
 
 function Icon({ name, filled = false }: { name: string; filled?: boolean }) {
   const paths: Record<string, ReactNode> = {
@@ -29,13 +31,19 @@ function Icon({ name, filled = false }: { name: string; filled?: boolean }) {
 }
 
 export function TopNav({ activePage, locale, onNavigate, onLocaleChange }: TopNavProps) {
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState(readLiked);
+
+  const toggleLiked = () => {
+    const next = !liked;
+    setLiked(next);
+    writeLiked(next);
+  };
 
   return (
     <header className="topbar">
       <span className="brand-spacer" aria-hidden="true" />
       <nav className="page-nav" aria-label={locale === 'en' ? 'Main navigation' : '主导航'}>
-        {pages.map(({ id, icon, label }) => (
+        {navTabs.map(({ id, icon, label }) => (
           <button
             className={`nav-item${activePage === id ? ' is-active' : ''}`}
             key={id}
@@ -50,10 +58,10 @@ export function TopNav({ activePage, locale, onNavigate, onLocaleChange }: TopNa
         ))}
       </nav>
       <div className="nav-actions">
-        <button className={`utility-button${liked ? ' is-liked' : ''}`} type="button" aria-label={locale === 'en' ? 'Like AVIS' : '点赞 AVIS'} aria-pressed={liked} onClick={() => setLiked((value) => !value)}>
+        <button className={`utility-button${liked ? ' is-liked' : ''}`} type="button" aria-label={navUtilityLabels.like[locale]} title={navUtilityLabels.like[locale]} aria-pressed={liked} onClick={toggleLiked}>
           <Icon name="heart" filled={liked} />
         </button>
-        <button className="utility-button language-button" type="button" aria-label={locale === 'en' ? 'Switch language to Chinese' : '切換語言為英文'} onClick={() => onLocaleChange(locale === 'en' ? 'zh' : 'en')}>
+        <button className="utility-button language-button" type="button" aria-label={navUtilityLabels.language[locale]} title={navUtilityLabels.language[locale]} onClick={() => onLocaleChange(locale === 'en' ? 'zh' : 'en')}>
           <span aria-hidden="true">{locale === 'en' ? '🇬🇧' : '🇨🇳'}</span>
         </button>
       </div>

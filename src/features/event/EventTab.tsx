@@ -1,12 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { Locale } from '../../app/types';
 import config from './data/event.json';
 import eventEnums from './data/event-enums.json';
 import { EVENT_ONGOING_WINDOW_MS, formatDate, listAreas, statusFor } from './eventModel';
 import type { ListedArea, ListedEvent } from './eventModel';
-import { animateEventDetail, invalidateEventDetailLayout } from './eventDetailMotion';
+import { animateEventDetail } from './eventDetailMotion';
 import { animateFocusSequence, cssDuration, cssNumber } from './eventMotion';
 import type { EventConfig, EventStatus } from './types';
 import './event.css';
@@ -77,7 +76,7 @@ const viewState: ViewState = (() => {
     const saved = sessionStorage.getItem('avis-event-view-v1');
     if (saved) {
       const state = JSON.parse(saved) as ViewState;
-      replayAreaOnReturn = Boolean(state.detailSelection);
+      replayAreaOnReturn = Boolean(state.openAreaId);
       return {
         ...state,
         detailSelection: null,
@@ -142,7 +141,7 @@ export function EventTab({ locale }: { locale: Locale }) {
     viewState.detailSelection = null;
     detailSelectionRef.current = null;
     return () => {
-      const shouldReplayArea = Boolean(viewState.detailSelection);
+      const shouldReplayArea = Boolean(viewState.openAreaId);
       replayAreaOnReturn = shouldReplayArea;
       viewState.detailSelection = null;
       viewState.focusedKey = null;
@@ -426,7 +425,6 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
     const list = scrollListRef.current;
     if (!list) return;
     const observer = new ResizeObserver(() => {
-      invalidateEventDetailLayout(list);
       syncScrollbar();
     });
     const track = scrollbarRef.current;
@@ -644,7 +642,6 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
   const pressApplied = useRef(false);
   const activeKey = useRef<string | null>(null);
   const itemRef = useRef<HTMLButtonElement>(null);
-  const markerAnchorRef = useRef<HTMLSpanElement>(null);
   const detailMarkerRef = useRef<HTMLSpanElement>(null);
   const markerAnimation = useRef<Animation | null>(null);
   const markerTargetSelected = useRef(detailSelected);
@@ -655,35 +652,6 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
   useLayoutEffect(() => {
     if (detailSelected) setMarkerMounted(true);
   }, [detailSelected]);
-  useLayoutEffect(() => {
-    if (!markerMounted) return;
-    const anchor = markerAnchorRef.current;
-    const item = itemRef.current;
-    if (!anchor || !item) return;
-    const position = () => {
-      const rect = item.getBoundingClientRect();
-      const overlap = cssNumber(anchor, '--event-detail-marker-edge-overlap');
-      anchor.style.left = `${rect.left + overlap}px`;
-      anchor.style.top = `${rect.top + rect.height / 2}px`;
-    };
-    position();
-    window.addEventListener('resize', position);
-    window.addEventListener('scroll', position, true);
-    let frame = 0;
-    const start = performance.now();
-    const trackMotion = () => {
-      position();
-      if (performance.now() - start < cssDuration(anchor, '--event-detail-shift-duration')) {
-        frame = requestAnimationFrame(trackMotion);
-      }
-    };
-    frame = requestAnimationFrame(trackMotion);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', position);
-      window.removeEventListener('scroll', position, true);
-    };
-  }, [markerMounted, detailSelected]);
   useLayoutEffect(() => {
     const marker = detailMarkerRef.current;
     if (!markerMounted) return;
@@ -710,8 +678,11 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
     const easing = getComputedStyle(marker).getPropertyValue('--event-detail-marker-ease').trim();
     const enterStartOpacity = Math.max(0, Math.min(1, cssNumber(marker, '--event-detail-marker-enter-start-opacity')));
     const exitStartOpacity = Math.max(0, Math.min(1, cssNumber(marker, '--event-detail-marker-exit-start-opacity')));
-    const softGlow = 'drop-shadow(0 0 var(--event-detail-marker-glow-soft) rgba(228,224,205,.34))';
-    const brightGlow = 'drop-shadow(0 0 var(--event-detail-marker-glow-strong) rgba(248,242,215,.9))';
+    const markerStyle = getComputedStyle(marker);
+    const softGlowColor = markerStyle.getPropertyValue('--event-detail-marker-glow-soft-color').trim();
+    const brightGlowColor = markerStyle.getPropertyValue('--event-detail-marker-glow-strong-color').trim();
+    const softGlow = `drop-shadow(0 0 var(--event-detail-marker-glow-soft) ${softGlowColor})`;
+    const brightGlow = `drop-shadow(0 0 var(--event-detail-marker-glow-strong) ${brightGlowColor})`;
     const frames: Keyframe[] = detailSelected ? [
       { transform: `scale(0) rotate(${initialRotation}deg)`, opacity: enterStartOpacity, filter: softGlow },
       { transform: `scale(${overshoot}) rotate(${initialRotation * .12}deg)`, opacity: .35, offset: .72, filter: brightGlow },
@@ -737,6 +708,7 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
     };
   }, [detailSelected, markerMounted]);
   const statusText = eventEnums.statuses[status][locale];
+  const statusCharacters = status === 'ongoing' ? Array.from(statusText) : [];
   const serial = event.serial?.[locale]?.trim();
   const tags = event.tags ?? [];
   const backgroundSource = resolveEventBackground(event);
@@ -842,27 +814,38 @@ const EventItem = memo(function EventItem({ event, itemClassName, locale, status
     onBlur={(event) => { if (activeKey.current) { activeKey.current = null; release(event.currentTarget); } }}
     onClick={activateItem}
   >
-    {backgroundSource && <img className="EventBackground" src={backgroundSource} alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" style={imageStyle} />}
-    <span className="LiveShowStatus"><span className="DateText">{formatDate(event.displayDate)}</span></span>
-    <span className="LiveShowInfo">
-      <span className="LocationText">{event.location[locale]}</span>
-      {serial && <span className="SerialText">{serial}</span>}
-      {tags.length > 0 && <span className="Tags">
-        {tags.map((id) => {
-          const tag = eventEnums.tags[id];
-          return <span key={id} className="Tag" style={{ '--event-tag-color': tag.color, '--event-tag-rgb': tagRgb[id] } as CSSProperties}>{tag[locale]}</span>;
-        })}
-      </span>}
-    </span>
-    <span className="StatusStamp">{statusText}</span>
-  </button>
-  {markerMounted && createPortal(
-    <span ref={markerAnchorRef} className="EventDetailMarkerAnchor" aria-hidden="true">
-      <span ref={detailMarkerRef} className="EventDetailMarker">
-        <img src={`data:image/svg+xml;base64,${detailMarkerSvgBase64}`} alt="" draggable={false} />
+    <span className="EventItemClip">
+      {backgroundSource && <img className="EventBackground" src={backgroundSource} alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" style={imageStyle} />}
+      <span className="LiveShowStatus"><span className="DateText">{formatDate(event.displayDate)}</span></span>
+      <span className="LiveShowInfo">
+        <span className="LocationText">{event.location[locale]}</span>
+        {serial && <span className="SerialText">{serial}</span>}
+        {tags.length > 0 && <span className="Tags">
+          {tags.map((id) => {
+            const tag = eventEnums.tags[id];
+            return <span key={id} className="Tag" style={{ '--event-tag-color': tag.color, '--event-tag-rgb': tagRgb[id] } as CSSProperties}>{tag[locale]}</span>;
+          })}
+        </span>}
       </span>
-    </span>,
-    document.body,
-  )}
+      <span className={`StatusStamp${status === 'ongoing' ? ' is-rgb' : ''}`} aria-label={statusText}>
+        {statusCharacters.length > 0
+          ? statusCharacters.map((character, index) => <span
+            key={`${character}-${index}`}
+            className="StatusStampCharacter"
+            aria-hidden="true"
+            style={{ '--event-stamp-index': index } as CSSProperties}
+          >{character}</span>)
+          : statusText}
+      </span>
+    </span>
+    {detailSelected && <span className="EventItemSelectionGlow" aria-hidden="true" />}
+    {(markerMounted || detailSelected) && (
+      <span className="EventDetailMarkerAnchor" aria-hidden="true">
+        <span ref={detailMarkerRef} className="EventDetailMarker">
+          <img src={`data:image/svg+xml;base64,${detailMarkerSvgBase64}`} alt="" draggable={false} />
+        </span>
+      </span>
+    )}
+  </button>
   </>;
 });

@@ -24,10 +24,9 @@
 
 .content-layer {
   position: relative;
-  min-height: 100svh;
+  width: calc(100% / var(--site-scale));
+  min-height: var(--site-viewport-height);
   opacity: var(--content-layer-opacity);
-}
-
-@supports (height: 100dvh) {
-  .content-layer { min-height: 100dvh; }
+  transform: scale(var(--site-scale));
+  transform-origin: 0 0;
 }
