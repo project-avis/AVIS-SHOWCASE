@@ -33,6 +33,7 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   const phaseTotal = useRef(0);
 
   const interactive = phase === 'idle' && !collapsed;
+  const highlighted = flipped !== null;
 
   const beginExpand = useCallback((index: number | null) => {
     const element = region.current;
@@ -69,7 +70,10 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   useEffect(() => {
     const element = region.current;
     if (!interactive || !element) return;
-    const delay = cssDuration(getComputedStyle(element), '--project-qr-auto-collapse-delay');
+    const delay = cssDuration(
+      getComputedStyle(element),
+      highlighted ? '--project-qr-highlight-collapse-delay' : '--project-qr-auto-collapse-delay',
+    );
     if (delay <= 0) return;
     let id = 0;
     const arm = () => {
@@ -83,7 +87,7 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
     };
     arm();
     return () => window.clearTimeout(id);
-  }, [activity, beginCollapse, interactive]);
+  }, [activity, beginCollapse, highlighted, interactive]);
 
   const noteActivity = () => {
     if (interactive) setActivity((value) => value + 1);

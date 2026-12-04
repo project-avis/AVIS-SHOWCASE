@@ -23,7 +23,10 @@
 .logo img { display: block; width: 100%; height: 100%; object-fit: contain; transform: scale(var(--project-logo-scale)); }
 .title { position: relative; z-index: 1; max-width: 100%; margin: 0; overflow: hidden; color: var(--project-title-color); font-family: var(--project-title-font); font-size: var(--project-title-size); font-weight: var(--project-title-weight); letter-spacing: var(--project-title-spacing); line-height: var(--project-title-line-height); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
-.bookshelfEffectContainer { min-height: 0; }
+.bookshelfEffectContainer { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.bookshelfCanvas { display: block; width: 100%; height: 100%; outline: 0; cursor: grab; touch-action: pan-y; }
+.bookshelfCanvas:focus-visible { outline: 1px solid rgba(238, 237, 232, .34); outline-offset: -3px; }
+.bookshelfCanvas:active { cursor: grabbing; }
 .qrRegion { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--project-qr-contact-gap); padding-right: var(--project-contact-inset); }
 .qrList { display: flex; min-width: 0; min-height: 0; align-items: center; justify-content: flex-end; gap: var(--project-qr-gap); overflow: visible; transition: gap var(--project-qr-collapse-move-duration) var(--project-qr-collapse-move-ease); }
 .qrCard { position: relative; display: block; width: var(--project-qr-size); aspect-ratio: 1; flex: 0 0 auto; transition: width var(--project-qr-collapse-move-duration) var(--project-qr-collapse-move-ease); }

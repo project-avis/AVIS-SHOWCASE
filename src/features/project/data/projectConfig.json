@@ -16,16 +16,90 @@
       },
       "logo": "logo.png",
       "logoScale": 1.6,
-      "bookshelf": [
-        {
-          "type": "image",
-          "src": "bookshelf/FirstCover.png",
-          "caption": {
-            "en": "Debut album artwork",
-            "zh": "首张专辑封面"
+      "bookshelf": {
+        "itemTypes": {
+          "Book": 1
+        },
+        "fonts": [
+          "--font-family-variety",
+          "--font-family-small",
+          "--font-family-bold"
+        ],
+        "items": [
+          {
+            "fileType": "image",
+            "src": "band-logo.png",
+            "title": {
+              "en": "Band Logo",
+              "zh": "乐队Logo"
+            },
+            "caption": {
+              "en": "Band LOGO",
+              "zh": "乐队LOGO"
+            }
+          },
+          {
+            "fileType": "image",
+            "src": "first-cover.png",
+            "title": {
+              "en": "Debut Album",
+              "zh": "专辑封面"
+            },
+            "caption": {
+              "en": "Debut Album",
+              "zh": "专辑封面"
+            }
+          },
+          {
+            "fileType": "image",
+            "src": "how-logo-birth.png",
+            "title": {
+              "en": "The Birth of Logo",
+              "zh": "Logo诞生"
+            },
+            "caption": {
+              "en": "xxx",
+              "zh": "xxx"
+            }
+          },
+          {
+            "fileType": "image",
+            "src": "how-we-record.jpg",
+            "title": {
+              "en": "Recording...?",
+              "zh": "录音环境"
+            },
+            "caption": {
+              "en": "xxx",
+              "zh": "xxx"
+            }
+          },
+          {
+            "fileType": "image",
+            "src": "photo-banner.png",
+            "title": {
+              "en": "Past Lineup",
+              "zh": "初代成员"
+            },
+            "caption": {
+              "en": "xxx",
+              "zh": "xxx"
+            }
+          },
+          {
+            "fileType": "image",
+            "src": "line-up-current.jpg",
+            "title": {
+              "en": "Current Lineup",
+              "zh": "现役成员"
+            },
+            "caption": {
+              "en": "xxx",
+              "zh": "xxx"
+            }
           }
-        }
-      ],
+        ]
+      },
       "qr": [
         {
           "icon": "icon/netease.png",

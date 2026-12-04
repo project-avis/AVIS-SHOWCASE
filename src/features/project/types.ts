@@ -2,10 +2,21 @@ import type { Locale } from '../../app/types';
 
 export type ProjectText = Record<Locale, string>;
 
-export type ProjectMedia = {
-  type: 'image' | 'video';
+export type ShelfItemType = 'CD' | 'DVD' | 'Book' | 'Cartridge';
+
+export type BookshelfItem = {
+  fileType: 'image' | 'video';
   src: string;
-  caption: ProjectText;
+  cover?: string;
+  itemType?: ShelfItemType;
+  title: ProjectText;
+  caption?: ProjectText;
+};
+
+export type Bookshelf = {
+  itemTypes: Partial<Record<ShelfItemType, number>>;
+  fonts?: string[];
+  items: BookshelfItem[];
 };
 
 export type ProjectQr = {
@@ -20,7 +31,7 @@ export type Project = {
   title: ProjectText;
   logo: string;
   logoScale: number;
-  bookshelf: ProjectMedia[];
+  bookshelf: Bookshelf;
   qr: ProjectQr[];
 };
 
@@ -36,4 +47,15 @@ export type ProjectConfig = {
   contact: ProjectText;
   qrHint: ProjectText;
   projects: Project[];
+};
+
+export type ShelfBoxDimensions = {
+  aspectMin: number;
+  aspectMax: number;
+  heightMin: number;
+  heightMax: number;
+  widthMin: number;
+  widthMax: number;
+  depthMin: number;
+  depthMax: number;
 };

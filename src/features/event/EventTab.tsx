@@ -16,7 +16,7 @@ const tagRgb = Object.fromEntries(Object.entries(eventEnums.tags).map(([id, tag]
   const rgb = Number.parseInt(tag.color.slice(1), 16);
   return [id, `${(rgb >> 16) & 255}, ${(rgb >> 8) & 255}, ${rgb & 255}`];
 }));
-const posterAssets = import.meta.glob<string>('./data/images/events/*/poster/*.{png,jpg,jpeg,webp,avif,gif}', {
+const posterAssets = import.meta.glob<string>('./data/images/events/*/poster/*.{png,PNG,jpg,JPG,jpeg,JPEG,webp,WEBP,avif,AVIF,gif,GIF}', {
   eager: true,
   query: '?url',
   import: 'default',

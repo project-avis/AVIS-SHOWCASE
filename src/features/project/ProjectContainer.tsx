@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Locale } from '../../app/types';
 import { useRuntimeController } from '../../app/runtime/RuntimeContext';
@@ -10,6 +10,7 @@ import styles from './ProjectContainer.module.css';
 import type { Project, ProjectMotionSettings } from './types';
 
 const ornamentStyle = { maskImage: `url("${ornamentLine}")` };
+const BookshelfEffect = lazy(() => import('./BookshelfEffect').then((module) => ({ default: module.BookshelfEffect })));
 
 type ProjectLayerProps = { project: Project; locale: Locale; layer: 'outgoing' | 'incoming' };
 
@@ -33,7 +34,9 @@ function ProjectLayer({ project, locale, layer }: ProjectLayerProps) {
         </div>
         <span className={`${styles.ornament} ${styles.rightOrnament}`} style={ornamentStyle} aria-hidden="true" data-project-object data-motion-order={rightOrnamentOrder} />
       </header>
-      <main className={styles.bookshelfEffectContainer} aria-label={locale === 'en' ? 'Project showcase' : '企划展示'} />
+      <Suspense fallback={<main className={styles.bookshelfEffectContainer} />}>
+        <BookshelfEffect bookshelf={project.bookshelf} locale={locale} />
+      </Suspense>
       <ProjectQrRegion project={project} orders={qrOrders} locale={locale} />
     </div>
   );
