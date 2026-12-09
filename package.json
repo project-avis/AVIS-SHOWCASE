@@ -2,6 +2,7 @@
   "name": "avis-showcase",
   "private": true,
   "version": "0.1.0",
+  "packageManager": "pnpm@11.28.13",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,6 +23,7 @@
     "@types/three": "^0.181.0",
     "@vitejs/plugin-react": "^5.0.4",
     "typescript": "~5.9.3",
-    "vite": "^7.1.12"
+    "vite": "^7.1.12",
+    "wrangler": "^4.171.1"
   }
 }
