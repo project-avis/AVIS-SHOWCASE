@@ -1,6 +1,6 @@
 {
   "tags": {
-    "Uni": { "id": "Uni", "en": "Uni Gig", "zh": "高校", "color": "#a8bca0" },
+    "Uni": { "id": "Uni", "en": "Uni Gig", "zh": "校内", "color": "#a8bca0" },
     "InterUni": { "id": "InterUni", "en": "Inter-Uni", "zh": "校际", "color": "#a3bdc7" },
     "Event": { "id": "Event", "en": "Event", "zh": "活动", "color": "#b5abc7" },
     "Showcase": { "id": "Showcase", "en": "Showcase", "zh": "拼盘", "color": "#c6b497" },

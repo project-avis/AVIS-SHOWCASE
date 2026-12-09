@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { autoplayTracks } from '../data/autoplayTracks';
 import type { AutoplayTrack } from '../data/autoplayTracks';
-import { useRuntimeController } from '../../../app/runtime/RuntimeContext';
 
 function chooseRandomTrack(excludeId?: string) {
   const choices = excludeId
@@ -12,7 +11,6 @@ function chooseRandomTrack(excludeId?: string) {
 }
 
 export function useGlobalPlayer() {
-  const runtime = useRuntimeController();
   const audioRef = useRef<HTMLAudioElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
@@ -67,7 +65,6 @@ export function useGlobalPlayer() {
     const audio = audioRef.current;
     if (!audio || !currentTrackRef.current) return;
     resumePlaybackRef.current = true;
-    if (runtime.isSuspended()) return;
     const request = ++playRequestRef.current;
     try {
       const graph = ensureAudioGraph();
@@ -75,11 +72,6 @@ export function useGlobalPlayer() {
       if (graph?.context.state === 'suspended') await graph.context.resume();
       await audio.play();
       if (request !== playRequestRef.current) return;
-      if (runtime.isSuspended()) {
-        audio.pause();
-        updatePlaying(false);
-        return;
-      }
       updatePlaying(true);
       const startedAt = performance.now();
       const fadeIn = (now: number) => {
@@ -95,7 +87,7 @@ export function useGlobalPlayer() {
       resumePlaybackRef.current = false;
       updatePlaying(false);
     }
-  }, [ensureAudioGraph, runtime, setOutputVolume, updatePlaying]);
+  }, [ensureAudioGraph, setOutputVolume, updatePlaying]);
 
   const loadTrack = useCallback((track: AutoplayTrack, shouldPlay: boolean) => {
     const audio = audioRef.current;
@@ -229,31 +221,9 @@ export function useGlobalPlayer() {
     };
   }, [loadTrack, play, updatePlaying]);
 
-  useEffect(() => {
-    const syncSuspension = () => {
-      const audio = audioRef.current;
-      if (!audio) return;
-      if (runtime.isSuspended()) {
-        playRequestRef.current += 1;
-        if (fadeFrameRef.current !== null) cancelAnimationFrame(fadeFrameRef.current);
-        fadeFrameRef.current = null;
-        resumePlaybackRef.current = resumePlaybackRef.current || !audio.paused;
-        audio.pause();
-        previewTimeRef.current = null;
-        setPreviewTime(null);
-        setCurrentTime(audio.currentTime || 0);
-        updatePlaying(false);
-      } else if (resumePlaybackRef.current) {
-        void play();
-      }
-    };
-    if (runtime.isSuspended()) syncSuspension();
-    return runtime.subscribe(syncSuspension);
-  }, [runtime, play, updatePlaying]);
-
   const togglePlayback = () => {
     const audio = audioRef.current;
-    if (!audio || !currentTrackRef.current || runtime.isSuspended()) return;
+    if (!audio || !currentTrackRef.current) return;
     if (isPlayingRef.current) {
       resumePlaybackRef.current = false;
       playRequestRef.current += 1;

@@ -1,11 +1,9 @@
-import type { RuntimeController } from '../../app/runtime/RuntimeContext';
 import type { ProjectMotionSettings } from './types';
 
 export function animateProjectObjects(
   container: HTMLElement,
   direction: -1 | 1,
   settings: ProjectMotionSettings,
-  runtime: RuntimeController,
   onComplete: () => void,
 ) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,16 +35,15 @@ export function animateProjectObjects(
   }
 
   const syncPlayback = () => {
-    const suspended = runtime.isSuspended() || document.visibilityState !== 'visible';
+    const hidden = document.visibilityState !== 'visible';
     animations.forEach((animation) => {
-      if (suspended && animation.playState === 'running') animation.pause();
-      else if (!suspended && animation.playState === 'paused') animation.play();
+      if (hidden && animation.playState === 'running') animation.pause();
+      else if (!hidden && animation.playState === 'paused') animation.play();
     });
   };
   const finishForReducedMotion = () => {
     if (reducedMotion.matches) animations.forEach((animation) => animation.finish());
   };
-  const unsubscribe = runtime.subscribe(syncPlayback);
   document.addEventListener('visibilitychange', syncPlayback);
   reducedMotion.addEventListener('change', finishForReducedMotion);
   syncPlayback();
@@ -58,7 +55,6 @@ export function animateProjectObjects(
 
   return () => {
     cancelled = true;
-    unsubscribe();
     document.removeEventListener('visibilitychange', syncPlayback);
     reducedMotion.removeEventListener('change', finishForReducedMotion);
     animations.forEach((animation) => animation.cancel());

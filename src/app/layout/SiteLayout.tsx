@@ -6,10 +6,10 @@ import { ParticleDissolve } from '../components/ParticleDissolve';
 import type { PageSnapshot } from '../components/ParticleDissolve';
 import { TopNav } from '../components/TopNav';
 import type { Locale, PageId } from '../types';
-import { useRuntimeController } from '../runtime/RuntimeContext';
 import { PARTICLE_SNAPSHOTS_ENABLED } from '../animationSettings';
 import { ContentLayer } from '../../features/visual/ContentLayer';
 import { FSBGLayer } from '../../features/visual/FSBGLayer';
+import { switchRandomFSBG } from '../../features/visual/SwitchFSBGFX';
 
 type SiteLayoutProps = { renderPage: (page: PageId, locale: Locale) => ReactNode };
 
@@ -48,7 +48,6 @@ function capturePageSnapshot(tab: HTMLElement): Promise<PageSnapshot> {
 }
 
 export function SiteLayout({ renderPage }: SiteLayoutProps) {
-  const runtime = useRuntimeController();
   const [activePage, setActivePage] = useState<PageId>('home');
   const [locale, setLocale] = useState<Locale>('zh');
   const [outgoingPage, setOutgoingPage] = useState<PageSnapshot | null>(null);
@@ -63,6 +62,16 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   const activePageRef = useRef<PageId>('home');
   const transitionGeneration = useRef(0);
   const finishTransition = useCallback(() => setOutgoingPage(null), []);
+
+  useEffect(() => {
+    if (activePage !== 'home') return;
+    switchRandomFSBG();
+    const tab = tabRefs.current.home;
+    if (!tab) return;
+    const handlePointerDown = () => switchRandomFSBG();
+    tab.addEventListener('pointerdown', handlePointerDown);
+    return () => tab.removeEventListener('pointerdown', handlePointerDown);
+  }, [activePage]);
 
   const scheduleSnapshot = useCallback((page: PageId) => {
     if (!PARTICLE_SNAPSHOTS_ENABLED) return;
@@ -193,7 +202,7 @@ export function SiteLayout({ renderPage }: SiteLayoutProps) {
   }, [activePage, locale, scheduleSnapshot]);
 
   const navigate = (nextPage: PageId) => {
-    if (runtime.isSuspended() || nextPage === activePageRef.current) return;
+    if (nextPage === activePageRef.current) return;
     if (!PARTICLE_SNAPSHOTS_ENABLED) {
       window.clearTimeout(snapshotTimer.current);
       snapshotGeneration.current += 1;

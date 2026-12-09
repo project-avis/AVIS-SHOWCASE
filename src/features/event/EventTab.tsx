@@ -6,30 +6,21 @@ import eventEnums from './data/event-enums.json';
 import { EVENT_ONGOING_WINDOW_MS, formatDate, listAreas, statusFor } from './eventModel';
 import type { ListedArea, ListedEvent } from './eventModel';
 import { animateEventDetail } from './eventDetailMotion';
+import { resolveEventAsset, resolveEventBackground } from './eventAssets';
+import { EventDetailContent } from './EventDetailContent';
+import { EventLightbox } from './EventLightbox';
 import { animateFocusSequence, cssDuration, cssNumber } from './eventMotion';
 import type { EventConfig, EventStatus } from './types';
 import './event.css';
 
 const areas = listAreas((config as EventConfig).areas);
+// 临时：点击 Item 直接预览海报；恢复详情入口时改为 false。
+const ITEM_CLICK_PREVIEWS_POSTER = true;
 const detailMarkerSvgBase64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyNCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJtIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZmVmNyIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjZDhkM2JkIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNzc3NzZmIi8+PC9saW5lYXJHcmFkaWVudD48ZmlsdGVyIGlkPSJnIiB4PSItMTAwJSIgeT0iLTEwMCUiIHdpZHRoPSIzMDAlIiBoZWlnaHQ9IjMwMCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjEuNCIvPjwvZmlsdGVyPjwvZGVmcz48cGF0aCBkPSJNMiAzIEwyNSAxMiBMMiAyMSBaIiBmaWxsPSJub25lIiBzdHJva2U9IiNmNGVlZDgiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjciIGZpbHRlcj0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0yIDMgTDI1IDEyIEwyIDIxIFoiIGZpbGw9InVybCgjbSkiIHN0cm9rZT0iI2VlZTlkNyIgc3Ryb2tlLXdpZHRoPSIuOCIvPjwvc3ZnPg==';
 const tagRgb = Object.fromEntries(Object.entries(eventEnums.tags).map(([id, tag]) => {
   const rgb = Number.parseInt(tag.color.slice(1), 16);
   return [id, `${(rgb >> 16) & 255}, ${(rgb >> 8) & 255}, ${rgb & 255}`];
 }));
-const posterAssets = import.meta.glob<string>('./data/images/events/*/poster/*.{png,PNG,jpg,JPG,jpeg,JPEG,webp,WEBP,avif,AVIF,gif,GIF}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
-const posterByEventId: Record<string, string> = {};
-const posterByPath: Record<string, string> = {};
-for (const [path, url] of Object.entries(posterAssets).sort(([left], [right]) => left.localeCompare(right, 'en', { sensitivity: 'base' }) || left.localeCompare(right))) {
-  const match = /^\.\/data\/images\/events\/([^/]+)\/poster\/([^/]+)$/.exec(path);
-  if (!match) continue;
-  const [, id, file] = match;
-  posterByEventId[id] ??= url;
-  posterByPath[`${id}/poster/${file}`] = url;
-}
 type ViewState = {
   initialized: boolean;
   openAreaId: string | null;
@@ -266,22 +257,6 @@ function listClassName(areaId: string) {
   return 'EventScrollList';
 }
 
-function resolveEventBackground(event: ListedEvent) {
-  const configured = event.bg?.trim();
-  if (!configured) return posterByEventId[String(event.id)];
-  if (/^(?:https?:|data:|blob:|\/\/)/i.test(configured)) return configured;
-
-  const normalized = configured.replaceAll('\\', '/');
-  const marker = 'images/events/';
-  const markerIndex = normalized.lastIndexOf(marker);
-  if (markerIndex >= 0) {
-    const match = /^([^/]+)\/poster\/([^/]+)$/.exec(normalized.slice(markerIndex + marker.length));
-    if (match) return posterByPath[`${match[1]}/poster/${match[2]}`] ?? configured;
-  }
-
-  return configured.startsWith('/') ? `${import.meta.env.BASE_URL}${configured.slice(1)}` : configured;
-}
-
 const EventAreaView = memo(function EventAreaView({ area, locale, now, open, activation, focusStore, onFocusItem, onToggleArea, detailKey, onToggleDetail }: AreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -294,6 +269,10 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   const hasOverflow = useRef(false);
   const hideScrollbarTimer = useRef(0);
   const previousDetailKey = useRef(detailKey);
+  const [contentKey, setContentKey] = useState<string | null>(detailKey);
+  const [posterPreview, setPosterPreview] = useState<{ src: string; alt: string } | null>(null);
+  if (detailKey && contentKey !== detailKey) setContentKey(detailKey);
+  const contentEvent = contentKey ? area.events.find((event) => event.key === contentKey) ?? null : null;
   const detailScrollMotion = useRef<(() => void) | null>(null);
   const thumbHeight = useRef(0);
   const dragState = useRef<{ pointerId: number; grabOffset: number } | null>(null);
@@ -461,6 +440,7 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
         detailScrollMotion.current = null;
         mode.current = 'settled';
         lockSequenceControls(false);
+        if (!detailKey) setContentKey(null);
         viewState.listScrollTop[area.id] = list.scrollTop;
         syncScrollbar();
         persistViewState(true);
@@ -549,6 +529,11 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
   const areaClass = areaClassName(area.id);
   const listClass = listClassName(area.id);
 
+  const previewPoster = useCallback((eventKey: string) => {
+    const event = area.events.find((item) => item.key === eventKey);
+    const src = event ? resolveEventAsset(String(event.id), '/poster') : undefined;
+    if (event && src) setPosterPreview({ src, alt: event.location[locale] });
+  }, [area.events, locale]);
   const activateItem = useCallback((eventKey: string) => {
     onToggleDetail(area.id, eventKey);
   }, [area.id, onToggleDetail]);
@@ -559,8 +544,10 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
     data-area-id={area.id}
   >
     <button type="button" className="AreaTitlePart" aria-expanded={open} aria-controls={`event-list-${area.id}`} onClick={() => onToggleArea(area.id)}>
-      <span className="EventTitleIcon" aria-hidden="true">{open ? '▼' : '◀'}</span>
       <span className="EventTitleText">{area.title[locale]}</span>
+      <span className={`EventTitleIcon${open ? ' is-open' : ''}`} aria-hidden="true">
+        <img src={`data:image/svg+xml;base64,${detailMarkerSvgBase64}`} alt="" draggable={false} />
+      </span>
     </button>
     <div className="EventScrollFrame" ref={frameRef} inert={!open} aria-busy={mode.current === 'auto'}>
       <div
@@ -584,7 +571,7 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
           focusStore={focusStore}
           onFocusItem={onFocusItem}
           onInterrupt={interrupt}
-          onActivate={activateItem}
+          onActivate={ITEM_CLICK_PREVIEWS_POSTER ? previewPoster : activateItem}
         />)}
       </div>
       <div
@@ -619,7 +606,16 @@ const EventAreaView = memo(function EventAreaView({ area, locale, now, open, act
       data-open={Boolean(detailKey)}
       aria-hidden={!detailKey}
       inert={!detailKey}
-    />
+    >
+      <div className="EventDetailSurface" aria-hidden="true" />
+      {contentEvent && <EventDetailContent event={contentEvent} locale={locale} />}
+    </div>
+    {posterPreview && <EventLightbox
+      src={posterPreview.src}
+      alt={posterPreview.alt}
+      locale={locale}
+      onClose={() => setPosterPreview(null)}
+    />}
   </section>;
 });
 

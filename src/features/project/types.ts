@@ -49,13 +49,15 @@ export type ProjectConfig = {
   projects: Project[];
 };
 
+export type ShelfRatioTarget = { ratio: number; weight: number };
+
 export type ShelfBoxDimensions = {
-  aspectMin: number;
-  aspectMax: number;
+  aspect?: { min: number; max: number };
   heightMin: number;
   heightMax: number;
   widthMin: number;
   widthMax: number;
   depthMin: number;
   depthMax: number;
+  bookRatios?: { tau: number; spread: number; targets: ShelfRatioTarget[] };
 };

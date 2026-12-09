@@ -101,7 +101,8 @@ export function GlobalPlayer({ locale }: GlobalPlayerProps) {
       </button>
 
       <div className={styles.playerContent}>
-        <div className={styles.progressMeta}>
+        <div className={styles.metaRow}>
+          <AnimatedTrackTitle trackId={currentTrack?.id ?? ''} text={trackTitle} locale={locale} />
           <span className={styles.timeProgress}>{formatTime(currentTime)} / {formatTime(duration)}</span>
         </div>
         <SeekBar
@@ -113,13 +114,12 @@ export function GlobalPlayer({ locale }: GlobalPlayerProps) {
           onCommit={seek}
           onCancel={cancelSeekPreview}
         />
-        <div className={styles.trackRow}>
-          <AnimatedTrackTitle trackId={currentTrack?.id ?? ''} text={trackTitle} locale={locale} />
+        <div className={styles.controlRow}>
+          <label className={styles.volumeControl} title={locale === 'en' ? 'Volume' : '音量'}>
+            <span className={styles.volumeIcon}><VolumeIcon muted={volume === 0} /></span>
+            <input className={styles.volumeSlider} type="range" min={0} max={100} step={1} value={Math.round(volume * 100)} style={{ '--volume': `${volume * 100}%` } as CSSProperties} aria-label={locale === 'en' ? 'Volume' : '音量'} onChange={handleVolumeChange} />
+          </label>
           <div className={styles.playerActions}>
-            <label className={styles.volumeControl} title={locale === 'en' ? 'Volume' : '音量'}>
-              <span className={styles.volumeIcon}><VolumeIcon muted={volume === 0} /></span>
-              <input className={styles.volumeSlider} type="range" min={0} max={100} step={1} value={Math.round(volume * 100)} style={{ '--volume': `${volume * 100}%` } as CSSProperties} aria-label={locale === 'en' ? 'Volume' : '音量'} onChange={handleVolumeChange} />
-            </label>
             <PlayerActionButton icon={<RepeatIcon />} label={locale === 'en' ? 'Repeat' : '循环'} onClick={toggleRepeat} persistent active={isRepeating} />
             <PlayerActionButton icon={<DiceIcon />} label={locale === 'en' ? 'Random' : '随机'} onClick={playRandomTrack} disabled={!currentTrack || !canPlayRandomTrack} />
           </div>

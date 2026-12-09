@@ -1,0 +1,27 @@
+{
+  "name": "CloudFlight",
+  "type": "shader",
+  "layers": [
+    {
+      "id": "cloud-flight",
+      "type": "shader",
+      "source": "main.shader",
+      "blendMode": "overlay",
+      "opacity": 1
+    }
+  ],
+  "postProcessing": [],
+  "controls": {
+    "timeScale": 0.5,
+    "raySteps": { "desktop": 16, "mobile": 16 },
+    "maxPixelRatio": { "desktop": 1.5, "mobile": 1.2 },
+    "renderScale": { "desktop": 0.3, "mobile": 0.22 },
+    "maxFps": { "desktop": 30, "mobile": 24 },
+    "modePool": [0, 1, 2, 3],
+    "intervalMin": 15,
+    "intervalMax": 30,
+    "transitionDuration": 1.5
+  },
+  "license": "CC BY-NC-SA 3.0",
+  "attribution": "Cloud Flight by Shane (Shadertoy); based on Cloudy Spikeball by Duke/Las and Volumetric Stanford Bunny by SebH."
+}

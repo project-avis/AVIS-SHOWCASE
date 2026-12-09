@@ -1,26 +1,27 @@
-import { memo, Suspense, useEffect, useSyncExternalStore } from 'react';
-import { fsbgEffects } from './effectRegistry';
-import { getActiveFSBGFX, subscribeToFSBGFX } from './SwitchFSBGFX';
+import { memo, useEffect, useRef } from 'react';
+import { FSBGCompositor } from './runtime/FSBGCompositor';
 import './visual.css';
 
 export const FSBGLayer = memo(function FSBGLayer() {
-  const effectNames = useSyncExternalStore(subscribeToFSBGFX, getActiveFSBGFX, getActiveFSBGFX);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    window.SwitchFSBGFX('BeneathOceanOptimized');
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let compositor: FSBGCompositor;
+    try {
+      compositor = new FSBGCompositor(canvas);
+    } catch (error) {
+      console.error('Unable to initialize the FSBG compositor.', error);
+      return;
+    }
+    return () => compositor.dispose();
   }, []);
 
   return (
     <div className="fsbg-layer" aria-hidden="true">
-      {effectNames.map((name, index) => {
-        const effect = fsbgEffects[name];
-        const Effect = effect.Component;
-        return (
-          <div className="fsbg-effect" key={`${name}-${index}`} style={{ zIndex: index, opacity: effect.opacity, mixBlendMode: effect.blendMode }}>
-            <Suspense fallback={null}><Effect /></Suspense>
-          </div>
-        );
-      })}
+      <canvas ref={canvasRef} className="fsbg-canvas" />
     </div>
   );
 });

@@ -23,9 +23,22 @@
         "fonts": [
           "--font-family-variety",
           "--font-family-small",
-          "--font-family-bold"
+          "--font-family-uni1",
+          "--font-family-uni2"
         ],
         "items": [
+          {
+            "fileType": "image",
+            "src": "first-gig.jpg",
+            "title": {
+              "en": "Debut Show",
+              "zh": "乐队首演"
+            },
+            "caption": {
+              "en": "The debut venue happens to be the one I scouted at school; I asked 吉米亨德里克斯, the band alliance advisor, and he said putting his name down guarantees we'll get it. The venue's big screen has a great vibe, and the acoustics aren't bad either.",
+              "zh": "首演的场馆刚好是我在学校里物色的，但很难约，问了乐队联盟指导老师<color=#F8E6A5>「吉米亨德里克斯」</color>，说填他名字包拿下。场馆的大屏幕很有感觉，声学效果也不赖。"
+            }
+          },
           {
             "fileType": "image",
             "src": "band-logo.png",
@@ -34,44 +47,44 @@
               "zh": "乐队Logo"
             },
             "caption": {
-              "en": "Band LOGO",
-              "zh": "乐队LOGO"
+              "en": "Not bad, cutie cutie. Every letter has wings - it's a little「AVIS」in a quirky way of its own.",
+              "zh": "还行，可可爱爱。每个字母都有小翅膀，是一只各自奇怪着的「AVIS」。"
             }
           },
           {
             "fileType": "image",
             "src": "first-cover.png",
             "title": {
-              "en": "Debut Album",
+              "en": "Album Artwork",
               "zh": "专辑封面"
             },
             "caption": {
-              "en": "Debut Album",
-              "zh": "专辑封面"
+              "en": "A rough, improvised edit. Glitch aesthetic for life.",
+              "zh": "暂时自己随便搓的。一生拥护故障美学。"
             }
           },
           {
             "fileType": "image",
             "src": "how-logo-birth.png",
             "title": {
-              "en": "The Birth of Logo",
-              "zh": "Logo诞生"
+              "en": "Logo Skecth",
+              "zh": "Logo草稿"
             },
             "caption": {
-              "en": "xxx",
-              "zh": "xxx"
+              "en": "No drawing tablet, so I just sketch in my notebook, scan it to my computer, and touch it up. A hundred thousand 「AVIS」 prototypes have perished in that notebook.",
+              "zh": "没手绘板，只能在本子上打草稿，再扫描到电脑上处理。为十万个死去的「AVIS」原型默哀。"
             }
           },
           {
             "fileType": "image",
             "src": "how-we-record.jpg",
             "title": {
-              "en": "Recording...?",
+              "en": "Recording",
               "zh": "录音环境"
             },
             "caption": {
-              "en": "xxx",
-              "zh": "xxx"
+              "en": "Didn't have the cash or the chops for a real studio, so we tracked the demo in the school rehearsal room. Even the drum mics had to be scrounged off a buddy in the SJTU art center.",
+              "zh": "钱和手活都不够去棚子，Demo在学校排练房凑合录了。鼓麦还是从交大艺术中的同学那化缘来的。"
             }
           },
           {
@@ -82,8 +95,8 @@
               "zh": "初代成员"
             },
             "caption": {
-              "en": "xxx",
-              "zh": "xxx"
+               "en": "GT1: Nobody        GT2: XiYuan<br/>BASS: Wavist        DRUM: z0<br/>Key: Feather",
+               "zh": "GT1: Nobody        GT2: XiYuan<br/>BASS: Wavist        DRUM: z0<br/>Key: Feather"
             }
           },
           {
@@ -94,8 +107,8 @@
               "zh": "现役成员"
             },
             "caption": {
-              "en": "xxx",
-              "zh": "xxx"
+              "en": "GT1: Nobody        GT2: parrnell<br/>BASS: Fu / jingmikun        DRUM: boot8",
+              "zh": "GT1: Nobody        GT2: parrnell<br/>BASS: Fu / jingmikun        DRUM: boot8"
             }
           }
         ]

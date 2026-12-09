@@ -1,25 +1,38 @@
-import { fsbgEffects } from './effectRegistry';
+import { fsbgEffectNames } from './effectRegistry';
+import { getFSBGLayers, replaceFSBGLayers } from './fsbgLayers';
+import { getDitherPresets } from './postprocessing/dither/presets/ditherPresets';
+import { FSBG_SCENE_TRANSITION_MS } from './types';
 
-let activeEffectNames: readonly string[] = ['BeneathOceanOptimized'];
-const listeners = new Set<() => void>();
+let switchingUntil = 0;
+let lastPresetId = '';
 
+// 全量替换 FSBG 图层栈；每层按 Normal 混合，保持旧的调用语义。
 export function SwitchFSBGFX(...effectNames: string[]): void {
   if (!effectNames.length) throw new Error('SwitchFSBGFX requires at least one effect name.');
-
-  const unknownEffects = effectNames.filter((name) => !Object.hasOwn(fsbgEffects, name));
-  if (unknownEffects.length) throw new Error(`Unknown FSBG effect: ${unknownEffects.join(', ')}`);
-
-  if (activeEffectNames.length === effectNames.length && activeEffectNames.every((name, index) => name === effectNames[index])) return;
-  activeEffectNames = Object.freeze([...effectNames]);
-  listeners.forEach((listener) => listener());
+  replaceFSBGLayers(effectNames);
 }
 
-export const subscribeToFSBGFX = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
+// 随机 effect + 预设；过渡期间忽略重复触发，避免交叉溶解被打断。
+export function switchRandomFSBG(): void {
+  const now = performance.now();
+  if (now < switchingUntil) return;
+  switchingUntil = now + FSBG_SCENE_TRANSITION_MS;
 
-export const getActiveFSBGFX = () => activeEffectNames;
+  const layers = getFSBGLayers().layers;
+  const currentEffect = layers[layers.length - 1]?.effectName;
+  const effectPool = fsbgEffectNames.filter((name) => name !== currentEffect);
+  const effects = effectPool.length ? effectPool : fsbgEffectNames;
+  const effectName = effects[Math.floor(Math.random() * effects.length)];
+
+  const { presets } = getDitherPresets();
+  const presetPool = presets.length > 1 ? presets.filter((preset) => preset.id !== lastPresetId) : presets;
+  const preset = presetPool[Math.floor(Math.random() * presetPool.length)];
+
+  replaceFSBGLayers([effectName]);
+  if (!preset) return;
+  getFSBGLayers().layers[0].dither.applyState(preset.state);
+  lastPresetId = preset.id;
+}
 
 declare global {
   interface Window {

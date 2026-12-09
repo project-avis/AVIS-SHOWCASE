@@ -4,6 +4,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { BookshelfItem, ShelfBoxDimensions, ShelfItemType } from './types';
 import { readShelfBoxDimensions, readShelfFont, readShelfSettings } from './projectModel';
+import { contactOffsetX, flushOffsetX, shelfCenterY } from './shelfContact';
 
 type BoxFace = 'front' | 'spine' | 'edge';
 type MaterialFactory = (color: string, face: BoxFace) => THREE.Material;
@@ -19,29 +20,39 @@ export const boxMaterialFactories: Record<ShelfItemType, MaterialFactory> = {
 };
 
 type LoadedCover = { image: CanvasImageSource; width: number; height: number };
+type LeanDirection = -1 | 0 | 1;
 type BoxRecord = {
   group: THREE.Group;
+  type: ShelfItemType;
   dimensions: ShelfBoxDimensions;
   width: number;
   height: number;
   depth: number;
   originalDepth: number;
   restRotation: THREE.Quaternion;
-  turn: number;
+  baseRotation: THREE.Quaternion;
+  leanDirection: LeanDirection;
+  leanAngle: number;
+  flat: boolean;
+  restY: number;
   x: number;
+  y: number;
   projectedWidth: number;
   projectedHalfHeight: number;
   outline: LineSegments2 | null;
 };
+type EntityPart = { index: number; x: number; y: number; halfWidth: number; halfHeight: number };
+type ShelfEntity = { parts: EntityPart[]; minX: number; width: number; order: number; focused: boolean };
 
 const SHELF_Y = 0;
 const CAMERA_DISTANCE = 8;
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
 
 const coverCache = new Map<string, Promise<LoadedCover>>();
 const dimensionCache = new Map<ShelfItemType, ShelfBoxDimensions>();
 
-function randomGenerator(seed: number) {
+export function randomGenerator(seed: number) {
   let state = seed >>> 0;
   return () => {
     state += 0x6d2b79f5;
@@ -232,6 +243,22 @@ function pickOne<T>(values: readonly T[], random: () => number) {
   return values[Math.min(values.length - 1, Math.floor(random() * values.length))];
 }
 
+function sampleBookRatio(sourceRatio: number, ratios: NonNullable<ShelfBoxDimensions['bookRatios']>, random: () => number) {
+  const decay = 1 / (2 * ratios.tau * ratios.tau);
+  const weights = ratios.targets.map((target) => target.weight * Math.exp(-((sourceRatio - target.ratio) ** 2) * decay));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let pick = random() * total;
+  let ratio = ratios.targets[ratios.targets.length - 1].ratio;
+  for (let index = 0; index < weights.length; index += 1) {
+    pick -= weights[index];
+    if (pick <= 0) {
+      ratio = ratios.targets[index].ratio;
+      break;
+    }
+  }
+  return ratio * Math.exp(ratios.spread * (random() * 2 - 1));
+}
+
 function setTextFont(context: CanvasRenderingContext2D, size: number, weight: number, family: string) {
   context.font = `${weight} ${size}px ${family || 'sans-serif'}`;
 }
@@ -404,6 +431,8 @@ export function createBookshelfScene(
   fontTokens: string[],
   locale: 'en' | 'zh',
   seed: number,
+  onFocusChange?: (index: number) => void,
+  onActivate?: (index: number) => void,
 ) {
   const settings = readShelfSettings();
   const random = randomGenerator(seed);
@@ -462,6 +491,7 @@ export function createBookshelfScene(
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const boxes: BoxRecord[] = [];
+  let shelfEntities: ShelfEntity[] = [];
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const outlineMaterials: LineMaterial[] = [];
@@ -476,6 +506,8 @@ export function createBookshelfScene(
   let lastTime = 0;
   let hoverLock = false;
   let lastPointer: { clientX: number; clientY: number } | null = null;
+  let tapCandidate: { pointerId: number; index: number; x: number; y: number } | null = null;
+  let captionTap: { pointerId: number; x: number; y: number } | null = null;
   let tiltYaw = 0;
   let tiltPitch = 0;
   let tiltTargetYaw = 0;
@@ -483,6 +515,18 @@ export function createBookshelfScene(
   let breathStart = 0;
   const tiltEuler = new THREE.Euler();
   const tiltQuaternion = new THREE.Quaternion();
+  const fromX: number[] = [];
+  const fromY: number[] = [];
+  const toX: number[] = [];
+  const toY: number[] = [];
+  const fromRotation: THREE.Quaternion[] = [];
+  const toRotation: THREE.Quaternion[] = [];
+  let restLayoutX: number[] = [];
+  let restLayoutY: number[] = [];
+  let transitionSince = 0;
+  let transitionSpan = 1;
+  let transitionActive = false;
+  let transitionReverse = false;
 
   const disposeResources = () => {
     if (resourcesDisposed) return;
@@ -514,13 +558,26 @@ export function createBookshelfScene(
       cover = { image: fallback, width: 1, height: 1 };
     }
 
-    const aspect = clamp(cover.width / Math.max(cover.height, 1), dimensions.aspectMin, dimensions.aspectMax);
     const heightScale = 1 + (random() - .5) * settings.randomness * .16;
-    const height = clamp((dimensions.heightMin + random() * (dimensions.heightMax - dimensions.heightMin)) * heightScale, dimensions.heightMin, dimensions.heightMax);
-    const width = clamp(height * aspect, dimensions.widthMin, dimensions.widthMax);
+    let height = clamp((dimensions.heightMin + random() * (dimensions.heightMax - dimensions.heightMin)) * heightScale, dimensions.heightMin, dimensions.heightMax);
     const depthSpread = dimensions.depthMin + Math.pow(random(), type === 'Book' ? 3.2 : 1.45) * (dimensions.depthMax - dimensions.depthMin);
+    let width: number;
+    let outerWidth = 0;
+    if (type === 'Book') {
+      if (!dimensions.bookRatios) throw new Error('Missing bookshelf Book ratio settings.');
+      const ratio = sampleBookRatio(cover.width / Math.max(cover.height, 1), dimensions.bookRatios, random);
+      // 比例约束外轮廓宽度（含书脊弧度）；宽度上下限命中时缩放高度保持比例。
+      const fittedOuter = clamp(height * ratio, dimensions.widthMin, dimensions.widthMax);
+      height = clamp(fittedOuter / ratio, dimensions.heightMin, dimensions.heightMax);
+      outerWidth = clamp(height * ratio, dimensions.widthMin, dimensions.widthMax);
+      width = outerWidth;
+    } else {
+      if (!dimensions.aspect) throw new Error(`Missing bookshelf aspect settings for ${type}.`);
+      const aspect = clamp(cover.width / Math.max(cover.height, 1), dimensions.aspect.min, dimensions.aspect.max);
+      width = clamp(height * aspect, dimensions.widthMin, dimensions.widthMax);
+    }
     const color = tintColor(cover.image, random, settings.colorVariation * settings.randomness);
-    const restRotation = baseYaw;
+    const restRotation = baseYaw.clone();
     const group = new THREE.Group();
     group.quaternion.copy(restRotation);
     scene.add(group);
@@ -533,7 +590,6 @@ export function createBookshelfScene(
     let recordOutline: LineSegments2 | null = null;
     if (type === 'Book') {
       const boardThickness = Math.min(settings.bookCoverThickness, depthSpread * .24);
-      const overhang = Math.min(settings.bookCoverOverhang, width * .045, height * .045);
       const archAngleMin = clamp(settings.bookSpineArchAngleMin, .01, Math.PI);
       const archAngleMax = clamp(settings.bookSpineArchAngleMax, archAngleMin, Math.PI);
       // Thickness drives both arch likelihood and angle: thicker books arch more often but with a tighter arc.
@@ -546,14 +602,23 @@ export function createBookshelfScene(
       if (random() < thicknessRatio) {
         archAngle = archAngleMax - thicknessRatio * (archAngleMax - archAngleMin);
       }
+      let archHalf = archAngle / 2;
+      let archRadius = archAngle > 0 ? (depthSpread / 2) / Math.max(Math.sin(archHalf), .0001) : 0;
+      let archCenter = archRadius * Math.cos(archHalf);
+      let archBulge = archRadius * (1 - Math.cos(archHalf));
+      if (outerWidth - archBulge < boardThickness * 2 + .001) {
+        archAngle = 0;
+        archHalf = 0;
+        archRadius = 0;
+        archCenter = 0;
+        archBulge = 0;
+      }
       const arched = archAngle > 0;
-      const archHalf = archAngle / 2;
-      const archRadius = arched ? (depthSpread / 2) / Math.max(Math.sin(archHalf), .0001) : 0;
-      const archCenter = arched ? archRadius * Math.cos(archHalf) : 0;
-      const archBulge = arched ? archRadius * (1 - Math.cos(archHalf)) : 0;
+      width = outerWidth - archBulge;
+      const overhang = Math.min(settings.bookCoverOverhang, width * .045, height * .045);
       const pageRadius = arched ? archRadius - boardThickness : 0;
       const shift = archBulge / 2;
-      recordWidth = width + archBulge;
+      recordWidth = outerWidth;
       const boardMaterial = new THREE.MeshStandardMaterial({ color, roughness: .86, metalness: 0 });
       const pageMaterial = new THREE.MeshStandardMaterial({ color: 0xeee9dd, roughness: .92, metalness: 0 });
       materials.push(boardMaterial, pageMaterial);
@@ -737,14 +802,20 @@ export function createBookshelfScene(
 
     return {
       group,
+      type,
       dimensions,
       width: recordWidth,
       height,
       depth: depthSpread,
       originalDepth: depthSpread,
       restRotation,
-      turn: 0,
+      baseRotation: restRotation.clone(),
+      leanDirection: 0,
+      leanAngle: 0,
+      flat: false,
+      restY: SHELF_Y + height / 2,
       x: 0,
+      y: SHELF_Y + height / 2,
       projectedWidth: recordWidth,
       projectedHalfHeight: height / 2,
       outline: recordOutline,
@@ -777,51 +848,176 @@ export function createBookshelfScene(
     camera.lookAt(cameraTargetX, cameraLookY, 0);
   };
 
-  const layoutBoxes = (alpha: number) => {
+  const measureBox = (box: BoxRecord, rotation: THREE.Quaternion) => {
+    const [axisX, axisY, axisZ] = axisScratch;
+    axisX.set(1, 0, 0).applyQuaternion(rotation);
+    axisY.set(0, 1, 0).applyQuaternion(rotation);
+    axisZ.set(0, 0, 1).applyQuaternion(rotation);
+    return {
+      width: box.width * Math.abs(axisX.x) + box.height * Math.abs(axisY.x) + box.depth * Math.abs(axisZ.x),
+      halfHeight: (box.width * Math.abs(axisX.y) + box.height * Math.abs(axisY.y) + box.depth * Math.abs(axisZ.y)) / 2,
+      halfDepth: (box.width * Math.abs(axisX.z) + box.height * Math.abs(axisY.z) + box.depth * Math.abs(axisZ.z)) / 2,
+    };
+  };
+
+  const makeEntity = (parts: EntityPart[], focused: boolean): ShelfEntity => {
+    const minX = Math.min(...parts.map((part) => part.x - part.halfWidth));
+    const maxX = Math.max(...parts.map((part) => part.x + part.halfWidth));
+    return { parts, minX, width: maxX - minX, order: Math.min(...parts.map((part) => part.index)), focused };
+  };
+
+  const settleParts = (parts: EntityPart[]) => {
+    const settled: EntityPart[] = [];
+    [...parts].sort((a, b) => a.y - b.y).forEach((part) => {
+      const height = part.halfHeight * 2;
+      let bottom = SHELF_Y;
+      for (let guard = 0; guard <= settled.length; guard += 1) {
+        const supports = settled.filter((other) => Math.abs(other.x - part.x) < other.halfWidth + part.halfWidth - 1e-6
+          && other.y + other.halfHeight > bottom + 1e-6
+          && other.y - other.halfHeight < bottom + height - 1e-6);
+        if (!supports.length) break;
+        bottom = Math.max(...supports.map((other) => other.y + other.halfHeight));
+      }
+      settled.push({ ...part, y: bottom + part.halfHeight });
+    });
+    return settled;
+  };
+
+  const packEntities = (entities: ShelfEntity[], focusGap: number | null) => {
+    const gaps = entities.slice(1).map((entity, index) => {
+      const previous = entities[index];
+      if (focusGap !== null && (entity.focused || previous.focused)) return settings.itemGap + focusGap;
+      return settings.itemGap;
+    });
+    const totalWidth = entities.reduce((sum, entity) => sum + entity.width, 0)
+      + gaps.reduce((sum, gap) => sum + gap, 0);
+    let cursor = -totalWidth / 2;
+    const xs = new Array<number>(boxes.length).fill(0);
+    const ys = new Array<number>(boxes.length).fill(0);
+    entities.forEach((entity, index) => {
+      for (const part of entity.parts) {
+        xs[part.index] = cursor + (part.x - entity.minX);
+        ys[part.index] = part.y;
+      }
+      cursor += entity.width + (gaps[index] ?? 0);
+    });
+    return { xs, ys };
+  };
+
+  const computeFocusLayout = (focused: number) => {
+    const focusedMeasure = measureBox(boxes[focused], focusRotation);
+    const entities: ShelfEntity[] = [];
+    for (const entity of shelfEntities) {
+      const focusedPart = entity.parts.find((part) => part.index === focused);
+      if (!focusedPart) {
+        entities.push(entity);
+        continue;
+      }
+      const focusedEntity = makeEntity([{
+        index: focused,
+        x: 0,
+        y: SHELF_Y + focusedMeasure.halfHeight,
+        halfWidth: focusedMeasure.width / 2,
+        halfHeight: focusedMeasure.halfHeight,
+      }], true);
+      const restParts = entity.parts.filter((part) => part.index !== focused);
+      if (!restParts.length) {
+        entities.push(focusedEntity);
+        continue;
+      }
+      if (boxes[focused].flat) {
+        // 倾倒堆抽出 H 后受重力落位。
+        const collapsed = settleParts(restParts);
+        const residual = makeEntity(collapsed, false);
+        const splitX = collapsed.reduce((low, part) => (part.y < low.y ? part : low)).x;
+        if (focusedPart.x < splitX) entities.push(focusedEntity, residual);
+        else entities.push(residual, focusedEntity);
+        continue;
+      }
+      // 倚靠簇按被聚焦盒切开：左右两组各自保持刚性，分别向外推开。
+      const focusedPosition = entity.parts.indexOf(focusedPart);
+      const leftParts = entity.parts.slice(0, focusedPosition);
+      const rightParts = entity.parts.slice(focusedPosition + 1);
+      if (leftParts.length) entities.push(makeEntity(leftParts, false));
+      entities.push(focusedEntity);
+      if (rightParts.length) entities.push(makeEntity(rightParts, false));
+    }
+    return packEntities(entities, settings.focusGap);
+  };
+
+  const applyLayout = (xs: number[], ys: number[], focused: number) => {
+    boxes.forEach((box, index) => {
+      box.x = xs[index];
+      box.y = ys[index];
+      box.baseRotation.copy(index === focused ? focusRotation : box.restRotation);
+      box.group.position.set(box.x, box.y, 0);
+      box.group.quaternion.copy(box.baseRotation);
+      const measured = measureBox(box, box.baseRotation);
+      box.projectedWidth = measured.width;
+      box.projectedHalfHeight = measured.halfHeight;
+    });
+  };
+
+  const applyRestLayout = () => {
+    const rest = packEntities(shelfEntities, null);
+    restLayoutX = rest.xs;
+    restLayoutY = rest.ys;
+    boxes.forEach((box, index) => {
+      fromX[index] = rest.xs[index];
+      fromY[index] = rest.ys[index];
+      toX[index] = rest.xs[index];
+      toY[index] = rest.ys[index];
+      fromRotation[index] = box.restRotation.clone();
+      toRotation[index] = box.restRotation.clone();
+    });
+    applyLayout(rest.xs, rest.ys, -1);
+    transitionActive = false;
+  };
+
+  const beginTransition = (xs: number[], ys: number[], focused: number) => {
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    boxes.forEach((box, index) => {
+      fromX[index] = box.x;
+      fromY[index] = box.y;
+      fromRotation[index].copy(box.baseRotation);
+      toX[index] = xs[index];
+      toY[index] = ys[index];
+      toRotation[index].copy(index === focused ? focusRotation : box.restRotation);
+    });
+    transitionReverse = focused < 0;
+    transitionSince = performance.now();
+    transitionSpan = reducedMotion ? .001 : Math.max(settings.motionDuration, 1);
+    transitionActive = true;
+    requestAnimation();
+  };
+
+  const transitionEase = (time: number) => {
+    if (!transitionActive) return 1;
+    const progress = clamp((time - transitionSince) / transitionSpan, 0, 1);
+    if (progress >= 1) {
+      transitionActive = false;
+      return 1;
+    }
+    if (transitionReverse) return 1 - bezierProgress(1 - progress, settings.motionEasing);
+    return bezierProgress(progress, settings.motionEasing);
+  };
+
+  const layoutBoxes = (time: number) => {
+    const eased = transitionEase(time);
+    boxes.forEach((box, index) => {
+      box.x = fromX[index] + (toX[index] - fromX[index]) * eased;
+      box.y = fromY[index] + (toY[index] - fromY[index]) * eased;
+      box.baseRotation.slerpQuaternions(fromRotation[index], toRotation[index], eased);
+      box.group.position.set(box.x, box.y, 0);
+      box.group.quaternion.copy(box.baseRotation);
+      const measured = measureBox(box, box.baseRotation);
+      box.projectedWidth = measured.width;
+      box.projectedHalfHeight = measured.halfHeight;
+    });
+
     const bounds = canvas.getBoundingClientRect();
     const aspect = bounds.height > 0 ? bounds.width / bounds.height : 1;
     const visibleWidth = aspect * viewHalfHeight * 2;
-    const [axisX, axisY, axisZ] = axisScratch;
-    const projected = boxes.map((box, index) => {
-      const targetTurn = index === focusedIndex ? 1 : 0;
-      box.turn += (targetTurn - box.turn) * alpha;
-      box.group.quaternion.slerpQuaternions(box.restRotation, focusRotation, box.turn);
-      axisX.set(1, 0, 0).applyQuaternion(box.group.quaternion);
-      axisY.set(0, 1, 0).applyQuaternion(box.group.quaternion);
-      axisZ.set(0, 0, 1).applyQuaternion(box.group.quaternion);
-      const width = box.width * Math.abs(axisX.x) + box.height * Math.abs(axisY.x) + box.depth * Math.abs(axisZ.x);
-      const yHalf = box.width / 2 * Math.abs(axisX.y) + box.height / 2 * Math.abs(axisY.y) + box.depth / 2 * Math.abs(axisZ.y);
-      box.projectedWidth = width;
-      box.projectedHalfHeight = yHalf;
-      return { width, yHalf };
-    });
-    const focusGap = focusedIndex >= 0 ? settings.focusGap * boxes[focusedIndex].turn : 0;
-    const focusSeams = (focusedIndex > 0 ? 1 : 0)
-      + (focusedIndex >= 0 && focusedIndex < boxes.length - 1 ? 1 : 0);
-    const totalWidth = projected.reduce((sum, { width }) => sum + width, 0)
-      + Math.max(0, boxes.length - 1) * settings.itemGap
-      + focusSeams * focusGap;
-    let cursor = -totalWidth / 2;
-    boxes.forEach((box, index) => {
-      const { width, yHalf } = projected[index];
-      box.x = cursor + width / 2;
-      cursor += width;
-      if (index < boxes.length - 1) {
-        cursor += settings.itemGap;
-        if (index === focusedIndex || index + 1 === focusedIndex) cursor += focusGap;
-      }
-      box.group.position.x = box.x;
-      box.group.position.y = SHELF_Y + yHalf;
-      box.group.position.z = 0;
-    });
-
-    tiltYaw += (tiltTargetYaw - tiltYaw) * alpha;
-    tiltPitch += (tiltTargetPitch - tiltPitch) * alpha;
-    if (focusedIndex >= 0 && boxes[focusedIndex] && (tiltYaw !== 0 || tiltPitch !== 0)) {
-      tiltQuaternion.setFromEuler(tiltEuler.set(tiltPitch, tiltYaw, 0, 'XYZ'));
-      boxes[focusedIndex].group.quaternion.premultiply(tiltQuaternion);
-    }
-
     let desiredCameraX = 0;
     if (focusedIndex >= 0 && boxes[focusedIndex] && visibleWidth > 0) {
       const focusX = boxes[focusedIndex].x;
@@ -840,9 +1036,16 @@ export function createBookshelfScene(
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const progress = clamp(delta * 1000 / Math.max(settings.motionDuration, 1), 0, 1);
     const alpha = reducedMotion ? 1 : bezierProgress(progress, settings.motionEasing);
-    const desiredCameraX = layoutBoxes(alpha);
+    const desiredCameraX = layoutBoxes(time);
     cameraTargetX += (desiredCameraX - cameraTargetX) * alpha;
     positionCamera();
+
+    tiltYaw += (tiltTargetYaw - tiltYaw) * alpha;
+    tiltPitch += (tiltTargetPitch - tiltPitch) * alpha;
+    if (focusedIndex >= 0 && boxes[focusedIndex] && (tiltYaw !== 0 || tiltPitch !== 0)) {
+      tiltQuaternion.setFromEuler(tiltEuler.set(tiltPitch, tiltYaw, 0, 'XYZ'));
+      boxes[focusedIndex].group.quaternion.premultiply(tiltQuaternion);
+    }
 
     const focusedBox = focusedIndex >= 0 ? boxes[focusedIndex] : undefined;
     const breathing = Boolean(focusedBox?.outline);
@@ -855,7 +1058,7 @@ export function createBookshelfScene(
     }
     draw();
 
-    const isMoving = boxes.some((box, index) => Math.abs(box.turn - (index === focusedIndex ? 1 : 0)) > .001)
+    const isMoving = transitionActive
       || Math.abs(cameraTargetX - desiredCameraX) > .001
       || Math.abs(tiltYaw - tiltTargetYaw) > .0005
       || Math.abs(tiltPitch - tiltTargetPitch) > .0005;
@@ -876,6 +1079,12 @@ export function createBookshelfScene(
 
   const setFocused = (nextIndex: number) => {
     if (focusedIndex === nextIndex) return;
+    if (!boxes.length) {
+      focusedIndex = -1;
+      canvas.dataset.focusedItem = '';
+      onFocusChange?.(-1);
+      return;
+    }
     focusedIndex = nextIndex;
     tiltYaw = 0;
     tiltPitch = 0;
@@ -884,11 +1093,18 @@ export function createBookshelfScene(
     boxes.forEach((box, index) => {
       if (box.outline) box.outline.visible = index === nextIndex;
     });
-    if (nextIndex >= 0 && boxes[nextIndex]?.outline) {
-      breathStart = performance.now();
-      boxes[nextIndex].outline.material.opacity = clamp(settings.bookOutlineOpacity, 0, 1);
+    if (nextIndex >= 0) {
+      if (boxes[nextIndex]?.outline) {
+        breathStart = performance.now();
+        boxes[nextIndex].outline.material.opacity = clamp(settings.bookOutlineOpacity, 0, 1);
+      }
+      const targets = computeFocusLayout(nextIndex);
+      beginTransition(targets.xs, targets.ys, nextIndex);
+    } else {
+      beginTransition(restLayoutX, restLayoutY, -1);
     }
     canvas.dataset.focusedItem = nextIndex >= 0 ? String(nextIndex) : '';
+    onFocusChange?.(nextIndex);
     requestAnimation();
   };
 
@@ -935,9 +1151,9 @@ export function createBookshelfScene(
       if (box && world && Math.abs(world.x - box.x) <= box.projectedWidth / 2) hover = focusedIndex;
     }
     updateTilt(event, hover);
-    if (hover !== focusedIndex) {
+    if (hover >= 0 && hover !== focusedIndex) {
       setFocused(hover);
-      hoverLock = hover >= 0;
+      hoverLock = true;
     }
   };
 
@@ -950,10 +1166,42 @@ export function createBookshelfScene(
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
     lastPointer = null;
     hoverLock = false;
-    setFocused(-1);
+    if (tiltTargetYaw !== 0 || tiltTargetPitch !== 0) {
+      tiltTargetYaw = 0;
+      tiltTargetPitch = 0;
+      requestAnimation();
+    }
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') setFocused(pick(event));
+    const hit = pick(event);
+    if (event.pointerType === 'touch') {
+      // 触屏：首次点按进入 hover；已 hover 的盒等抬手再打开大图。
+      if (hit >= 0 && hit === focusedIndex) {
+        tapCandidate = { pointerId: event.pointerId, index: hit, x: event.clientX, y: event.clientY };
+      } else {
+        tapCandidate = null;
+        setFocused(hit);
+      }
+      return;
+    }
+    if (hit >= 0) {
+      onActivate?.(hit);
+      return;
+    }
+    lastPointer = null;
+    hoverLock = false;
+    setFocused(-1);
+  };
+  const TAP_SLOP = 12;
+  const onPointerUp = (event: PointerEvent) => {
+    if (!tapCandidate || tapCandidate.pointerId !== event.pointerId) return;
+    const candidate = tapCandidate;
+    tapCandidate = null;
+    if (Math.hypot(event.clientX - candidate.x, event.clientY - candidate.y) > TAP_SLOP) return;
+    onActivate?.(candidate.index);
+  };
+  const onPointerCancel = (event: PointerEvent) => {
+    if (tapCandidate?.pointerId === event.pointerId) tapCandidate = null;
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -965,13 +1213,446 @@ export function createBookshelfScene(
       : (focusedIndex + (event.key === 'ArrowRight' ? 1 : -1) + boxes.length) % boxes.length;
     setFocused(next);
   };
+  // 点按画布外（背景、desc 窗、关注我们、灯箱等）清除展开。
+  // desc 窗可滚动：按下先不清除，抬手时位移超出阈值才视为滚动。
+  const onDocumentPointerDown = (event: PointerEvent) => {
+    captionTap = null;
+    if (event.target === canvas) return;
+    lastPointer = null;
+    hoverLock = false;
+    tapCandidate = null;
+    if (event.target instanceof Element && event.target.closest('[data-project-caption]')) {
+      captionTap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      return;
+    }
+    setFocused(-1);
+  };
+  const onDocumentPointerUp = (event: PointerEvent) => {
+    if (!captionTap || captionTap.pointerId !== event.pointerId) return;
+    const candidate = captionTap;
+    captionTap = null;
+    if (Math.hypot(event.clientX - candidate.x, event.clientY - candidate.y) > TAP_SLOP) return;
+    setFocused(-1);
+  };
+  const onDocumentPointerCancel = (event: PointerEvent) => {
+    if (captionTap?.pointerId === event.pointerId) captionTap = null;
+  };
 
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('keydown', onKeyDown);
+  document.addEventListener('pointerdown', onDocumentPointerDown);
+  document.addEventListener('pointerup', onDocumentPointerUp);
+  document.addEventListener('pointercancel', onDocumentPointerCancel);
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
+
+  const buildShelfEntities = () => {
+    const maxPileBoxes = Math.max(1, Math.floor(settings.pileMaxBoxes));
+    const splitExponent = Math.max(0, settings.pileSplitExponent);
+    const pileOffset = Math.max(0, settings.pileOffset);
+    const entities: ShelfEntity[] = [];
+
+    const splitPiles = (indices: number[]) => {
+      const piles: number[][] = [];
+      let pile: number[] = [];
+      indices.forEach((index, position) => {
+        pile.push(index);
+        if (position === indices.length - 1) return;
+        const rate = Math.pow(pile.length / maxPileBoxes, splitExponent);
+        if (random() < rate) {
+          piles.push(pile);
+          pile = [];
+        }
+      });
+      piles.push(pile);
+      return piles;
+    };
+
+    const footprint = (index: number) => boxes[index].height * boxes[index].width;
+    const yawRotation = new THREE.Quaternion();
+    const tiltRotation = new THREE.Quaternion();
+    const tiltAxis = new THREE.Vector3();
+
+    const placePile = (indices: number[]) => {
+      const parts: EntityPart[] = [];
+      // 底面积大者在底层；同面积时厚度大者优先。
+      const stack = [...indices].sort((a, b) =>
+        footprint(b) - footprint(a) || boxes[b].depth - boxes[a].depth || a - b);
+      const upperCount = stack.length - 1;
+      let cursorY = SHELF_Y;
+      let offsetSum = 0;
+      stack.forEach((index, layer) => {
+        const box = boxes[index];
+        // 随手叠放：偏航 + 微倾；AABB 随姿态重算，层间仍按 AABB 相贴。
+        yawRotation.setFromAxisAngle(AXIS_Y, (random() * 2 - 1) * settings.pileYaw);
+        const tiltAngle = (random() * 2 - 1) * settings.pileTilt;
+        const axisAngle = random() * Math.PI * 2;
+        tiltAxis.set(Math.cos(axisAngle), 0, Math.sin(axisAngle));
+        tiltRotation.setFromAxisAngle(tiltAxis, tiltAngle);
+        box.restRotation.premultiply(yawRotation).premultiply(tiltRotation);
+        const measured = measureBox(box, box.restRotation);
+        let x = 0;
+        if (layer > 0) {
+          // 相对底层中心随机偏移，已累计偏移越大，下一层越反向修正。
+          const remaining = upperCount - layer + 1;
+          x = clamp((random() * 2 - 1) * pileOffset - offsetSum / remaining, -pileOffset, pileOffset);
+          offsetSum += x;
+        }
+        const y = cursorY + measured.halfHeight;
+        cursorY += measured.halfHeight * 2;
+        box.restY = y;
+        parts.push({ index, x, y, halfWidth: measured.width / 2, halfHeight: measured.halfHeight });
+      });
+      entities.push(makeEntity(parts, false));
+    };
+
+    const flattenBox = (index: number, direction: LeanDirection) => {
+      const box = boxes[index];
+      box.flat = true;
+      box.leanAngle = Math.PI / 2;
+      box.restRotation.setFromAxisAngle(AXIS_Z, direction === 1 ? -Math.PI / 2 : Math.PI / 2).multiply(baseYaw);
+    };
+
+    const collectLeaners = (from: number, direction: LeanDirection) => {
+      const leaners: number[] = [];
+      const step = direction === 1 ? -1 : 1;
+      for (let index = from; index >= 0 && index < boxes.length; index += step) {
+        const box = boxes[index];
+        if (box.flat || box.leanDirection !== direction) break;
+        leaners.push(index);
+      }
+      return leaners;
+    };
+
+    const runs: { start: number; end: number }[] = [];
+    for (let start = 0; start < boxes.length; start += 1) {
+      if (!boxes[start].flat) continue;
+      let end = start;
+      while (end + 1 < boxes.length && boxes[end + 1].flat) end += 1;
+      runs.push({ start, end });
+      start = end;
+    }
+
+    const piles: number[][] = [];
+    runs.forEach(({ start, end }) => {
+      const indices = Array.from({ length: end - start + 1 }, (_, offset) => start + offset);
+      const leftLeaners = collectLeaners(start - 1, 1);
+      const rightLeaners = collectLeaners(end + 1, -1);
+      // 倚靠向堆的盒失去支撑，倒入堆中；索引按升序保存，供归并后切分。
+      leftLeaners.forEach((index) => flattenBox(index, 1));
+      rightLeaners.forEach((index) => flattenBox(index, -1));
+      piles.push([...leftLeaners.reverse(), ...indices, ...rightLeaners]);
+    });
+
+    // 堆只允许留在两端：非端部堆沿较近一端吞并沿途所有盒。
+    const pileOf = new Map<number, number>();
+    piles.forEach((pile, id) => pile.forEach((index) => pileOf.set(index, id)));
+    const alive = new Set(piles.map((_, id) => id));
+    const pileOrder = piles.map((_, id) => id)
+      .sort((a, b) => Math.min(...piles[a]) - Math.min(...piles[b]));
+    pileOrder.forEach((id) => {
+      if (!alive.has(id)) return;
+      const pile = piles[id];
+      const min = Math.min(...pile);
+      const max = Math.max(...pile);
+      const leftDistance = min;
+      const rightDistance = boxes.length - 1 - max;
+      if (leftDistance === 0 || rightDistance === 0) return;
+      const toLeft = leftDistance <= rightDistance;
+      const path = toLeft
+        ? Array.from({ length: leftDistance }, (_, offset) => offset)
+        : Array.from({ length: rightDistance }, (_, offset) => max + 1 + offset);
+      path.forEach((index) => {
+        const owner = pileOf.get(index);
+        if (owner === undefined) {
+          if (!boxes[index].flat) flattenBox(index, toLeft ? 1 : -1);
+          pileOf.set(index, id);
+          pile.push(index);
+          return;
+        }
+        if (owner === id || !alive.has(owner)) return;
+        const merged = piles[owner];
+        merged.forEach((mergedIndex) => pileOf.set(mergedIndex, id));
+        pile.push(...merged);
+        piles[owner] = [];
+        alive.delete(owner);
+      });
+    });
+
+    // 归并完成后再切分，保证端部合并堆也满足单堆上限。
+    pileOrder.forEach((id) => {
+      if (!alive.has(id) || !piles[id].length) return;
+      const indices = [...piles[id]].sort((a, b) => a - b);
+      const split = indices.length < maxPileBoxes ? [indices] : splitPiles(indices);
+      split.forEach((pile) => placePile(pile));
+    });
+
+    // 相邻 +1/-1 相互倚靠（tent）：更靠近货架中心的盒改为竖直，成为簇锚点。
+    const centerIndex = (boxes.length - 1) / 2;
+    for (let index = 0; index + 1 < boxes.length; index += 1) {
+      if (pileOf.has(index) || pileOf.has(index + 1)) continue;
+      const left = boxes[index];
+      const right = boxes[index + 1];
+      if (left.flat || right.flat) continue;
+      if (left.leanDirection !== 1 || right.leanDirection !== -1) continue;
+      const vertical = Math.abs(index - centerIndex) <= Math.abs(index + 1 - centerIndex) ? left : right;
+      vertical.leanDirection = 0;
+      vertical.leanAngle = 0;
+      vertical.restRotation.copy(baseYaw);
+    }
+
+    // 隔一个竖直盒的 tent 变种 [右倚, 竖直, 左倚]：仅保留一个倚靠，打断 tent 观感。
+    for (let index = 0; index + 2 < boxes.length; index += 1) {
+      if (pileOf.has(index) || pileOf.has(index + 1) || pileOf.has(index + 2)) continue;
+      const left = boxes[index];
+      const middle = boxes[index + 1];
+      const right = boxes[index + 2];
+      if (left.flat || middle.flat || right.flat) continue;
+      if (left.leanDirection !== 1 || middle.leanDirection !== 0 || right.leanDirection !== -1) continue;
+      const vertical = Math.abs(index - centerIndex) <= Math.abs(index + 2 - centerIndex) ? left : right;
+      vertical.leanDirection = 0;
+      vertical.leanAngle = 0;
+      vertical.restRotation.copy(baseYaw);
+    }
+
+    // 端部竖直盒并入邻盒的倚靠，同角度同方向贴合。
+    // 仅允许朝货架内侧倚靠；朝外的倚靠链已在建立实体前整体倾倒。
+    const joinEndLean = (endIndex: number, neighborIndex: number, inward: LeanDirection) => {
+      const end = boxes[endIndex];
+      const neighbor = boxes[neighborIndex];
+      if (end.flat || neighbor.flat || end.leanDirection !== 0 || neighbor.leanDirection !== inward) return;
+      if (pileOf.has(endIndex) || pileOf.has(neighborIndex)) return;
+      end.leanDirection = neighbor.leanDirection;
+      end.leanAngle = neighbor.leanAngle;
+      end.restRotation.copy(neighbor.restRotation);
+    };
+    if (boxes.length > 1) {
+      joinEndLean(0, 1, 1);
+      joinEndLean(boxes.length - 1, boxes.length - 2, -1);
+    }
+
+    const poseX = new Array<number>(boxes.length).fill(0);
+    const poseY = new Array<number>(boxes.length).fill(0);
+
+    const placeLeanBox = (index: number, supportIndex: number) => {
+      const box = boxes[index];
+      const support = boxes[supportIndex];
+      const halfDepth = box.depth / 2;
+      const halfHeight = box.height / 2;
+      const sameLean = box.leanDirection !== 0 && support.leanDirection === box.leanDirection;
+      const flush = sameLean && box.leanAngle <= support.leanAngle;
+      if (flush) {
+        box.leanAngle = support.leanAngle;
+        box.restRotation.setFromAxisAngle(AXIS_Z, (box.leanDirection === -1 ? 1 : -1) * box.leanAngle).multiply(baseYaw);
+      }
+      const y = SHELF_Y + shelfCenterY(halfDepth, halfHeight, box.leanAngle);
+      const moving = { halfDepth, halfHeight, angle: box.leanAngle, direction: box.leanDirection, y };
+      const fixed = {
+        halfDepth: support.depth / 2,
+        halfHeight: support.height / 2,
+        angle: support.leanAngle,
+        direction: support.leanDirection,
+        y: poseY[supportIndex],
+      };
+      const offset = flush ? flushOffsetX(moving, fixed, box.leanAngle) : contactOffsetX(moving, fixed);
+      poseX[index] = poseX[supportIndex] + offset;
+      poseY[index] = y;
+    };
+
+    const placeCluster = (indices: number[]) => {
+      let anchorPosition = indices.findIndex((index) => boxes[index].leanDirection === 0);
+      // 端部并入后整簇可能没有竖直盒：按倚靠方向取最外侧盒作为地面锚点。
+      if (anchorPosition < 0) {
+        anchorPosition = boxes[indices[0]].leanDirection === 1 ? indices.length - 1 : 0;
+      }
+      const anchorIndex = indices[anchorPosition];
+      const anchorBox = boxes[anchorIndex];
+      poseX[anchorIndex] = 0;
+      poseY[anchorIndex] = SHELF_Y + (anchorBox.leanDirection === 0
+        ? anchorBox.height / 2
+        : shelfCenterY(anchorBox.depth / 2, anchorBox.height / 2, anchorBox.leanAngle));
+      for (let position = anchorPosition - 1; position >= 0; position -= 1) {
+        placeLeanBox(indices[position], indices[position + 1]);
+      }
+      for (let position = anchorPosition + 1; position < indices.length; position += 1) {
+        placeLeanBox(indices[position], indices[position - 1]);
+      }
+      const parts = indices.map((index) => {
+        const box = boxes[index];
+        const measured = measureBox(box, box.restRotation);
+        box.restY = poseY[index];
+        return {
+          index,
+          x: poseX[index],
+          y: poseY[index],
+          halfWidth: measured.width / 2,
+          halfHeight: measured.halfHeight,
+        };
+      });
+      entities.push(makeEntity(parts, false));
+    };
+
+    let cluster: number[] = [];
+    const commitCluster = () => {
+      if (cluster.length) placeCluster(cluster);
+      cluster = [];
+    };
+    boxes.forEach((box, index) => {
+      if (pileOf.has(index)) {
+        commitCluster();
+        return;
+      }
+      const previous = cluster[cluster.length - 1];
+      if (previous !== undefined && index === previous + 1
+        && (boxes[previous].leanDirection === 1 || box.leanDirection === -1)) {
+        cluster.push(index);
+        return;
+      }
+      commitCluster();
+      cluster.push(index);
+    });
+    commitCluster();
+
+    entities.sort((a, b) => a.order - b.order);
+    shelfEntities = entities;
+  };
+
+  const resolveLeanStates = () => {
+    const count = boxes.length;
+    if (!count) return;
+    const angleMin = Math.max(0, Math.min(settings.leanAngleMin, settings.leanAngleMax));
+    const angleMax = Math.min(Math.PI / 2, Math.max(settings.leanAngleMin, settings.leanAngleMax));
+    const angleSpan = Math.max(angleMax - angleMin, .0001);
+    const angles = boxes.map(() => angleMin + random() * angleSpan);
+    const angleRatio = angles.map((angle) => (angle - angleMin) / angleSpan);
+    const fallThreshold = clamp(settings.leanFallThreshold, 0, 1);
+    // 倒下阈值随离端部的相对位置缓慢抬升：两端为原阈值，货架正中才到 1（不可能倒下）。
+    const middleDistance = Math.max((count - 1) / 2, .5);
+    const fallThresholdAt = (index: number) => fallThreshold
+      + (1 - fallThreshold) * Math.min(1, Math.min(index, count - 1 - index) / middleDistance);
+    const baseChance = (type: ShelfItemType) => {
+      if (type === 'Book') return settings.leanBaseBook;
+      if (type === 'CD') return settings.leanBaseCd;
+      if (type === 'DVD') return settings.leanBaseDvd;
+      return settings.leanBaseCartridge;
+    };
+    const directionPass = (direction: 1 | -1) => {
+      const leans = new Array<boolean>(count).fill(false);
+      const order = Array.from({ length: count }, (_, index) => index);
+      if (direction === -1) order.reverse();
+      let runCount = 0;
+      let verticalRun = 0;
+      order.forEach((index, step) => {
+        const box = boxes[index];
+        const ratioMin = box.dimensions.heightMin / Math.max(box.dimensions.depthMax, .0001);
+        const ratioMax = box.dimensions.heightMax / Math.max(box.dimensions.depthMin, .0001);
+        const ratio = box.height / Math.max(box.depth, .0001);
+        const trait = clamp((ratio - ratioMin) / Math.max(ratioMax - ratioMin, .0001), 0, 1) * settings.leanTraitOffset;
+        const directionOffset = settings.leanDirectionOffset
+          * Math.pow(.5, step / Math.max(settings.leanDirectionHalfLife, .001))
+          + settings.leanDirectionFloor;
+        const boost = runCount > 0 ? settings.leanChainOffset : 0;
+        const penalty = runCount > 0
+          ? settings.leanRunPenalty * Math.pow(Math.max(settings.leanRunGrowth, 1), runCount - 1)
+          : 0;
+        const verticalPenalty = verticalRun > 0
+          ? settings.leanVerticalPenalty * Math.pow(Math.max(settings.leanVerticalGrowth, 1), verticalRun - 1)
+          : 0;
+        const chance = clamp(baseChance(box.type) + trait + directionOffset + boost - penalty - verticalPenalty, 0, 1);
+        const leansNow = random() < chance;
+        leans[index] = leansNow;
+        const outward = direction === 1 ? index === count - 1 : index === 0;
+        const fallsNow = leansNow && (outward || angleRatio[index] > fallThresholdAt(index));
+        runCount = leansNow && !fallsNow ? runCount + 1 : 0;
+        verticalRun = leansNow ? 0 : verticalRun + 1;
+      });
+      return leans;
+    };
+    const rightLeans = directionPass(1);
+    const leftLeans = directionPass(-1);
+    boxes.forEach((box, index) => {
+      if (rightLeans[index] === leftLeans[index]) {
+        box.leanDirection = 0;
+        box.leanAngle = 0;
+        box.flat = false;
+        box.restRotation.copy(baseYaw);
+        return;
+      }
+      const direction: LeanDirection = rightLeans[index] ? 1 : -1;
+      const outward = direction === 1 ? index === count - 1 : index === 0;
+      const flat = outward || angleRatio[index] > fallThresholdAt(index);
+      box.leanDirection = direction;
+      box.leanAngle = flat ? Math.PI / 2 : angles[index];
+      box.flat = flat;
+      const signedAngle = (direction === -1 ? 1 : -1) * (flat ? Math.PI / 2 : angles[index]);
+      box.restRotation.setFromAxisAngle(AXIS_Z, signedAngle).multiply(baseYaw);
+    });
+    // 倾角不足以支撑倚靠时视为竖直：阈值取书脊侧面对角线与水平面夹角的余角。
+    boxes.forEach((box, index) => {
+      if (box.flat || box.leanDirection === 0) return;
+      if (angles[index] < Math.atan2(box.depth, Math.max(box.height, .0001))) {
+        box.leanDirection = 0;
+        box.leanAngle = 0;
+        box.restRotation.copy(baseYaw);
+      }
+    });
+
+    const nonFlatCount = boxes.reduce((total, box) => total + (box.flat ? 0 : 1), 0);
+    const leanLimit = Math.max(0, Math.floor(nonFlatCount * Math.max(0, settings.leanMaxRatio)));
+    const candidates = boxes.flatMap((box, index) => (box.leanDirection !== 0 && !box.flat ? [{
+      index,
+      // 越靠序号中心权重越高，线性渐变。
+      weight: 1 + (1 - Math.abs(index - (count - 1) / 2) / Math.max((count - 1) / 2, .5)),
+    }] : []));
+    for (let excess = candidates.length - leanLimit; excess > 0 && candidates.length; excess -= 1) {
+      const totalWeight = candidates.reduce((total, candidate) => total + candidate.weight, 0);
+      let pick = random() * totalWeight;
+      let chosen = candidates.length - 1;
+      for (let step = 0; step < candidates.length; step += 1) {
+        pick -= candidates[step].weight;
+        if (pick <= 0) {
+          chosen = step;
+          break;
+        }
+      }
+      const [removed] = candidates.splice(chosen, 1);
+      boxes[removed.index].leanDirection = 0;
+      boxes[removed.index].leanAngle = 0;
+      boxes[removed.index].restRotation.copy(baseYaw);
+    }
+
+    // 端部竖直盒是外侧倚靠链的唯一支撑：链上盒与端盒一起倾倒。
+    const collapseEndLean = (endIndex: number, neighborIndex: number, outward: LeanDirection) => {
+      const end = boxes[endIndex];
+      const neighbor = boxes[neighborIndex];
+      if (end.flat || neighbor.flat || end.leanDirection !== 0 || neighbor.leanDirection !== outward) return;
+      const step = neighborIndex > endIndex ? 1 : -1;
+      const fallen = [endIndex];
+      for (let index = neighborIndex; index >= 0 && index < count; index += step) {
+        const box = boxes[index];
+        if (box.flat || box.leanDirection !== outward) break;
+        fallen.push(index);
+      }
+      const signedAngle = outward === 1 ? -Math.PI / 2 : Math.PI / 2;
+      fallen.forEach((index) => {
+        const box = boxes[index];
+        box.flat = true;
+        box.leanDirection = outward;
+        box.leanAngle = Math.PI / 2;
+        box.restRotation.setFromAxisAngle(AXIS_Z, signedAngle).multiply(baseYaw);
+      });
+    };
+    if (count > 1) {
+      collapseEndLean(0, 1, -1);
+      collapseEndLean(count - 1, count - 2, 1);
+    }
+
+    buildShelfEntities();
+  };
 
   const ready = Promise.all(items.map(makeBox)).then((created) => {
     readySettled = true;
@@ -983,33 +1664,29 @@ export function createBookshelfScene(
     boxes.push(...created);
     const aspect = canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 1;
     const perItemBudget = (aspect / Math.max(1, boxes.length)) * .88;
-    const sampleRotation = new THREE.Quaternion();
-    const sampleAxis = new THREE.Vector3();
-    let maxTop = 0;
-    let maxHalfDepth = 0;
     for (const box of boxes) {
       box.depth = Math.max(box.dimensions.depthMin, Math.min(box.depth, perItemBudget));
       box.group.scale.z = box.depth / box.originalDepth;
+    }
+    resolveLeanStates();
+    const sampleRotation = new THREE.Quaternion();
+    let maxTop = 0;
+    let maxHalfDepth = 0;
+    for (const box of boxes) {
       for (let step = 0; step <= 16; step += 1) {
-        sampleRotation.slerpQuaternions(box.restRotation, focusRotation, step / 16);
-        sampleAxis.set(1, 0, 0).applyQuaternion(sampleRotation);
-        const widthY = Math.abs(sampleAxis.y);
-        const widthZ = Math.abs(sampleAxis.z);
-        sampleAxis.set(0, 1, 0).applyQuaternion(sampleRotation);
-        const heightY = Math.abs(sampleAxis.y);
-        const heightZ = Math.abs(sampleAxis.z);
-        sampleAxis.set(0, 0, 1).applyQuaternion(sampleRotation);
-        const depthY = Math.abs(sampleAxis.y);
-        const depthZ = Math.abs(sampleAxis.z);
-        maxTop = Math.max(maxTop, SHELF_Y + box.width * widthY + box.height * heightY + box.depth * depthY);
-        maxHalfDepth = Math.max(maxHalfDepth, (box.width * widthZ + box.height * heightZ + box.depth * depthZ) / 2);
+        const t = step / 16;
+        sampleRotation.slerpQuaternions(box.restRotation, focusRotation, t);
+        const measured = measureBox(box, sampleRotation);
+        const centerY = box.restY + (SHELF_Y + measured.halfHeight - box.restY) * t;
+        maxTop = Math.max(maxTop, centerY + measured.halfHeight);
+        maxHalfDepth = Math.max(maxHalfDepth, measured.halfDepth);
       }
     }
     cameraLookY = SHELF_Y + maxTop / 2;
     viewHalfHeight = Math.max(.2, maxTop / 2 * pitchCos + maxHalfDepth * Math.abs(pitchSin)) / .92;
     cameraTargetX = 0;
     positionCamera();
-    layoutBoxes(1);
+    applyRestLayout();
     resize();
   }).catch((error: unknown) => {
     readySettled = true;
@@ -1027,7 +1704,12 @@ export function createBookshelfScene(
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onDocumentPointerDown);
+      document.removeEventListener('pointerup', onDocumentPointerUp);
+      document.removeEventListener('pointercancel', onDocumentPointerCancel);
       boxes.forEach((box) => scene.remove(box.group));
       if (readySettled) disposeResources();
     },

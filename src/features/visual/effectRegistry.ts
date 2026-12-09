@@ -1,20 +1,21 @@
-import { lazy } from 'react';
+import { createBeneathOceanRuntime } from './runtime/effects/BeneathOceanEffect';
+import { createCloudFlightRuntime } from './runtime/effects/CloudFlightEffect';
+import { createMorningCommuteRuntime } from './runtime/effects/MorningCommuteEffect';
 import type { FSBGEffectDefinition } from './types';
-
-const BeneathOceanRenderer = lazy(() => import('./runtime/renderers/BeneathOceanRenderer').then((module) => ({ default: module.BeneathOceanRenderer })));
-const BeneathOceanOptimizedRenderer = lazy(() => import('./runtime/renderers/BeneathOceanOptimizedRenderer').then((module) => ({ default: module.BeneathOceanOptimizedRenderer })));
 
 export const fsbgEffects: Record<string, FSBGEffectDefinition> = {
   BeneathOcean: {
     name: 'BeneathOcean',
-    Component: BeneathOceanRenderer,
-    blendMode: 'normal',
-    opacity: 1,
+    createRuntime: createBeneathOceanRuntime,
   },
-  BeneathOceanOptimized: {
-    name: 'BeneathOceanOptimized',
-    Component: BeneathOceanOptimizedRenderer,
-    blendMode: 'normal',
-    opacity: 1,
+  CloudFlight: {
+    name: 'CloudFlight',
+    createRuntime: createCloudFlightRuntime,
+  },
+  MorningCommute: {
+    name: 'MorningCommute',
+    createRuntime: createMorningCommuteRuntime,
   },
 };
+
+export const fsbgEffectNames = Object.keys(fsbgEffects);

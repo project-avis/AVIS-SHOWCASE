@@ -43,8 +43,8 @@
   pointer-events: auto;
 }
 
-.progressMeta { position: absolute; right: 0; bottom: calc(100% + var(--player-time-gap)); display: flex; justify-content: flex-end; }
-.timeProgress { color: #a9aaa7; font-family: var(--font-family-player-time); font-size: var(--player-time-size); line-height: 1; font-variant-numeric: tabular-nums; }
+.metaRow { position: absolute; right: 0; bottom: calc(100% + var(--player-time-gap)); left: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.timeProgress { flex: 0 0 auto; color: #a9aaa7; font-family: var(--font-family-player-time); font-size: var(--player-time-size); line-height: 1; font-variant-numeric: tabular-nums; }
 
 .seekBar {
   position: absolute;
@@ -87,8 +87,8 @@
 .seekBar:hover::-webkit-slider-thumb, .seekBar:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .seekBar:hover::-moz-range-thumb, .seekBar:focus-visible::-moz-range-thumb { opacity: 1; }
 
-.trackRow { display: flex; margin-top: var(--player-row-offset); margin-left: var(--player-title-clearance); min-height: var(--player-button-size); align-items: center; justify-content: space-between; gap: 12px; }
-.currentTrackName { min-width: 0; overflow: hidden; color: #e0dfda; font-family: var(--font-family-player-title); font-size: var(--player-title-size); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.controlRow { display: flex; margin-top: var(--player-row-offset); margin-left: var(--player-title-clearance); min-height: var(--player-button-size); align-items: center; justify-content: space-between; gap: 12px; }
+.currentTrackName { min-width: 0; margin-left: var(--player-title-clearance); overflow: hidden; color: #e0dfda; font-family: var(--font-family-player-title); font-size: var(--player-title-size); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .playerActions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--player-actions-gap); }
 .modeButton {
   display: grid;
@@ -112,7 +112,7 @@
 .modeButtonPersistentActive,
 .modeButtonPersistentActive:focus { color: #f1f0ec; background: transparent; }
 
-.volumeControl { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-right: 12px; color: #888985; cursor: pointer; }
+.volumeControl { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; color: #888985; cursor: pointer; }
 .volumeIcon { display: grid; width: var(--player-button-size); height: var(--player-button-size); flex: 0 0 auto; place-items: center; transition: color 180ms ease; }
 .volumeIcon svg { width: var(--player-icon-size); height: var(--player-icon-size); }
 .volumeControl:hover .volumeIcon { color: #f0efeb; }

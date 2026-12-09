@@ -70,7 +70,16 @@
   transition: color var(--event-state-duration) ease;
 }
 .AreaTitlePart:hover, .AreaTitlePart:focus-visible, .EventArea.is-open > .AreaTitlePart { color: var(--event-title-active-color); }
-.EventTitleIcon { font-size: var(--event-title-icon-size); opacity: .65; }
+.EventTitleIcon {
+  display: grid;
+  width: var(--event-title-icon-size);
+  aspect-ratio: 7 / 6;
+  place-items: center;
+  transform: rotate(180deg);
+  transition: transform var(--event-detail-marker-duration) var(--event-detail-marker-ease);
+}
+.EventTitleIcon.is-open { transform: rotate(90deg); }
+.EventTitleIcon img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .EventScrollList {
   position: relative;
   display: flex;
@@ -267,17 +276,188 @@
 .EventDetailContainer {
   position: absolute;
   z-index: 5;
-  overflow: hidden;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + var(--event-detail-slide-gap)));
+}
+.EventDetailContainer[data-open="true"] { pointer-events: auto; }
+.EventDetailSurface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
   background: var(--event-detail-background);
   mask-image: var(--event-detail-feather-gradient-x), var(--event-detail-feather-gradient-y);
   mask-composite: intersect;
   -webkit-mask-image: var(--event-detail-feather-gradient-x), var(--event-detail-feather-gradient-y);
   -webkit-mask-composite: source-in;
-  opacity: 0;
   pointer-events: none;
-  transform: translateX(calc(100% + var(--event-detail-slide-gap)));
 }
-.EventDetailContainer > * { pointer-events: auto; }
+.EventDetailInfoStage { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.EventDetailInfo { position: absolute; inset: 0; pointer-events: none; }
+.EventDetailMedia {
+  position: absolute;
+  display: block;
+  width: 0;
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  opacity: 0;
+  cursor: zoom-in;
+  pointer-events: auto;
+  transition: opacity var(--event-detail-media-fade-duration) ease;
+}
+.EventDetailMedia img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--event-detail-media-transition-duration) var(--event-detail-media-transition-ease), filter var(--event-detail-media-transition-duration) ease;
+}
+.EventDetailMedia:hover img, .EventDetailMedia:focus-visible img {
+  filter: brightness(var(--event-detail-media-hover-brightness));
+  transform: scale(var(--event-detail-media-hover-scale));
+}
+.EventDetailMedia:focus-visible { outline: 1px solid var(--event-detail-media-focus-color); outline-offset: 3px; }
+.EventDetailText {
+  --event-detail-text-y: 50%;
+  --event-detail-text-width: 30%;
+  position: absolute;
+  top: var(--event-detail-text-y);
+  left: clamp(0px, calc(var(--event-detail-text-center-x) - var(--event-detail-text-width) / 2), calc(100% - var(--event-detail-text-width)));
+  width: var(--event-detail-text-width);
+  margin: 0;
+  color: var(--event-detail-text-color);
+  font-family: var(--font-family-event-detail-text);
+  font-size: var(--event-detail-text-size);
+  font-weight: var(--event-detail-text-weight);
+  letter-spacing: var(--event-detail-text-letter-spacing);
+  line-height: var(--event-detail-text-line-height);
+  overflow-wrap: anywhere;
+  text-shadow: var(--event-detail-text-shadow);
+  translate: 0 -50%;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+.EventDetailLink {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--event-detail-link-inset);
+  left: 50%;
+  display: inline-flex;
+  max-width: calc(100% - var(--event-detail-link-inset) * 2);
+  align-items: center;
+  gap: var(--event-detail-link-gap);
+  padding: var(--event-detail-link-padding);
+  border: 1px solid var(--event-detail-link-border-color);
+  border-radius: var(--event-detail-link-radius);
+  background: var(--event-detail-link-background);
+  color: var(--event-detail-link-color);
+  font-family: var(--event-detail-link-font-family);
+  font-size: var(--event-detail-link-size);
+  font-weight: var(--event-detail-link-weight);
+  letter-spacing: var(--event-detail-link-letter-spacing);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  translate: -50% 0;
+  backdrop-filter: blur(var(--event-detail-link-blur));
+  pointer-events: auto;
+  transition: color var(--event-detail-link-transition-duration) ease, border-color var(--event-detail-link-transition-duration) ease, background-color var(--event-detail-link-transition-duration) ease, box-shadow var(--event-detail-link-transition-duration) ease;
+}
+.EventDetailLink span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.EventDetailLink svg {
+  width: var(--event-detail-link-icon-size);
+  height: var(--event-detail-link-icon-size);
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--event-detail-link-stroke-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--event-detail-link-transition-duration) var(--event-detail-link-transition-ease);
+}
+.EventDetailLink:hover, .EventDetailLink:focus-visible {
+  border-color: var(--event-detail-link-hover-border-color);
+  background: var(--event-detail-link-hover-background);
+  box-shadow: var(--event-detail-link-hover-glow);
+  color: var(--event-detail-link-hover-color);
+}
+.EventDetailLink:hover svg, .EventDetailLink:focus-visible svg { transform: translate(2px, -2px); }
+.EventDetailArrow {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  width: var(--event-detail-arrow-size);
+  height: var(--event-detail-arrow-size);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--event-detail-arrow-color);
+  opacity: var(--event-detail-arrow-opacity);
+  cursor: pointer;
+  translate: 0 -50%;
+  pointer-events: auto;
+  transition: color var(--event-detail-arrow-transition-duration) ease, opacity var(--event-detail-arrow-transition-duration) ease;
+}
+.EventDetailArrow[data-direction="previous"] { left: var(--event-detail-arrow-inset); }
+.EventDetailArrow[data-direction="next"] { right: var(--event-detail-arrow-inset); }
+.EventDetailArrow svg {
+  width: var(--event-detail-arrow-icon-size);
+  height: var(--event-detail-arrow-icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--event-detail-arrow-stroke-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.EventDetailArrow:hover, .EventDetailArrow:focus-visible { color: var(--event-detail-arrow-hover-color); opacity: var(--event-detail-arrow-hover-opacity); }
+.EventLightbox {
+  position: fixed;
+  z-index: var(--event-lightbox-z-index);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--event-lightbox-padding);
+  background: var(--event-lightbox-backdrop);
+  backdrop-filter: blur(var(--event-lightbox-blur)) saturate(var(--event-lightbox-saturation));
+  -webkit-backdrop-filter: blur(var(--event-lightbox-blur)) saturate(var(--event-lightbox-saturation));
+  cursor: zoom-out;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.EventLightboxImage {
+  display: block;
+  max-width: var(--event-lightbox-image-max-width);
+  max-height: var(--event-lightbox-image-max-height);
+  border-radius: var(--event-lightbox-image-radius);
+  box-shadow: var(--event-lightbox-image-shadow);
+  object-fit: contain;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.EventLightboxClose {
+  position: absolute;
+  top: var(--event-lightbox-close-inset);
+  right: var(--event-lightbox-close-inset);
+  display: grid;
+  width: var(--event-lightbox-close-size);
+  height: var(--event-lightbox-close-size);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--event-lightbox-close-color);
+  cursor: pointer;
+  transition: color var(--event-lightbox-ease) var(--event-lightbox-close-duration);
+}
+.EventLightboxClose svg { width: 45%; height: 45%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.EventLightboxClose:hover, .EventLightboxClose:focus-visible { color: var(--event-lightbox-close-hover-color); }
 .LiveShowStatus { position: relative; display: flex; min-width: 0; align-items: center; justify-content: center; padding: var(--event-status-padding); }
 .LiveShowStatus::after { position: absolute; inset: 18% 0 18% auto; width: 1px; background: var(--event-status-divider); content: ''; }
 .DateText { font-family: var(--font-family-event-date); font-size: var(--event-date-size); font-weight: var(--event-date-weight); line-height: var(--event-date-line-height); letter-spacing: var(--event-date-letter-spacing); white-space: nowrap; }

@@ -11,12 +11,12 @@
 
 ## 背景图片
 
-本地海报放在 `src/features/event/data/images/events/<活动id>/poster/`。当活动未配置 `bg` 时，系统按文件名排序并自动选用此目录中的第一张 PNG、JPG、JPEG、WEBP、AVIF 或 GIF 图片。
+本地素材放在 `src/features/event/data/events/<活动id>/`，海报放在其 `poster/` 子目录。当活动未配置 `bg` 时，系统按文件名排序并自动选用 `poster/` 中的第一张 PNG、JPG、JPEG、WEBP、AVIF 或 GIF 图片。活动没有对应目录时，其 Detail 信息不显示。
 
 配置 `bg` 时优先使用配置指定的图片：
 
 ```json
-"bg": "./images/events/event-001/poster/custom.jpg"
+"bg": "/poster/custom.jpg"
 ```
 
 这里的本地路径相对于 `event.json` 所在的 `data/` 目录。Vite 会把选中的图片作为静态资源打包。
@@ -48,7 +48,7 @@
 
 ## Item 详情
 
-- 点击 Item 打开空白详情区；详情打开时再点同一 Item 会关闭，点另一 Item 会切换详情目标。鼠标悬停只改变焦点，不切换详情。
+- 点击 Item 打开详情区；详情打开时再点同一 Item 会关闭，点另一 Item 会切换详情目标。鼠标悬停只改变焦点，不切换详情。
 - 面板首次显示从页面右侧屏外进入；开关共用 `--event-detail-shift-duration`、`--event-detail-shift-ease`，卡片、面板和列表滚动使用同一起始时间。`data-open` 仅表示语义状态，不设置面板的动画起止样式。
 - `tokens.css` 的 `--event-detail-left-ratio`、`--event-detail-right-inset-ratio` 控制详情区左右边界；`--event-detail-best-rows`、`--event-detail-best-aspect-width`、`--event-detail-best-aspect-height` 控制最佳尺寸。
 - `--event-detail-shift-range-rows` 与 `--event-detail-shift-power` 控制被选 Item 与邻近 Item 的非线性左移衰减；`--event-detail-card-left-inset` 控制被选卡片目标左边距。
@@ -59,6 +59,20 @@
 - `--event-detail-complete-time-percent` 控制详情开关及卡片切换的完成时间百分比，默认 `85%`。到达原始时长的该比例后，卡片、详情面板和滚动条立即提交到最终位置，并解除交互锁；关闭详情时同时恢复列表高度。阈值前保留原缓动速度，`100%` 完整播放，`0%` 直接完成，越界值限制在 0–100%，无效值使用 85%。
 - `--event-detail-feather-distance` 控制详情层边缘羽化宽度；`--event-detail-feather-gradient-x`、`--event-detail-feather-gradient-y` 可分别调整四周的渐变过渡。
 - 最佳容器高度按 Area 中实际卡片高度与间距计算；短列表会扩展并在容器内垂直居中，长列表仍在自己的滚动范围内滚动。
+
+## 详情信息（details）
+
+- 每个活动可配置 `details`：单条 info 直接写对象，多条 info 写数组。每条 info 由可选的 `media`、`text`、`link` 组合；三者都没有时忽略该条。
+- `media.type`：`poster` 未配置 `src` 时取 `/poster`；`photo` 与 `video` 使用配置的 `src`。`video` 当前只显示静态封面，灯箱查看大图。
+- `media.src` 从该活动 id 的目录下解析：`src: "/poster"` 指向 `events/<活动id>/poster/`。`src` 为文件夹时按文件名取第一张图片；文件不存在或文件夹内没有图片时不显示媒体。外部 URL（`https:`、`data:` 等）原样使用。
+- 活动在 `data/events/` 下没有对应 id 目录时，该活动的全部 detail 信息不显示。
+- `text`：`content` 双语文本；`y` 为文字框中心在详情高度的比例（0–1）；`width` 为相对宽度（0–1）。高度随文字自动计算。
+- `link`：`url` + `label` 双语；渲染为详情底部的胶囊按钮，新窗口打开。
+- 媒体水平中心对齐详情宽度的 `--event-detail-media-center-x`（默认 38.4%），垂直中心由 `--event-detail-media-center-y` 控制；文字中心轴对齐 `--event-detail-text-center-x`（默认 61.8%）。越界时向框内夹紧。
+- 图片与视频封面等比放大到详情框内的最大尺寸；点击打开灯箱，居中放大、背景模糊，点击遮罩、关闭按钮或按 Esc 退出。
+- 打开活动或切换活动时，第一条 info 从上方缓降淡入，旧 info 向下淡出；多条 info 时左右箭头切换，切换为原位交叉淡入淡出。
+- 详情区打开后整块拦截指针事件，避免 hover 与点击穿透。
+- 相关参数集中在 `tokens.css` 的 `--event-detail-media-*`、`--event-detail-info-*`、`--event-detail-text-*`、`--event-detail-arrow-*`、`--event-detail-link-*`、`--event-lightbox-*`。
 
 ## 粒子截图开关
 

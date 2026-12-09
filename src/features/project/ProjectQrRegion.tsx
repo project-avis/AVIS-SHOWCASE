@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../app/types';
+import { EventLightbox } from '../event/EventLightbox';
 import { ContactQrList } from './ContactQrList';
 import { cssDuration } from './cssValue';
 import { projectConfig } from './projectModel';
@@ -8,6 +9,19 @@ import type { Project } from './types';
 import styles from './ProjectContainer.module.css';
 
 type Phase = 'idle' | 'expanding' | 'collapsing';
+
+const MOBILE_QUERY = '(max-width: 700px), (hover: none) and (pointer: coarse)';
+
+function useMobileMode() {
+  const [mobile, setMobile] = useState(() => matchMedia(MOBILE_QUERY).matches);
+  useEffect(() => {
+    const media = matchMedia(MOBILE_QUERY);
+    const update = () => setMobile(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return mobile;
+}
 
 type ProjectQrRegionProps = {
   project: Project;
@@ -29,10 +43,12 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   const [phase, setPhase] = useState<Phase>('idle');
   const [flipped, setFlipped] = useState<number | null>(null);
   const [activity, setActivity] = useState(0);
+  const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null);
+  const mobile = useMobileMode();
   const region = useRef<HTMLDivElement>(null);
   const phaseTotal = useRef(0);
 
-  const interactive = phase === 'idle' && !collapsed;
+  const interactive = !mobile && phase === 'idle' && !collapsed;
   const highlighted = flipped !== null;
 
   const beginExpand = useCallback((index: number | null) => {
@@ -57,9 +73,15 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   }, [collapsed, flipped, phase]);
 
   useEffect(() => {
+    if (mobile) {
+      setCollapsed(true);
+      setPhase('idle');
+      setFlipped(null);
+      return;
+    }
     const frame = requestAnimationFrame(() => beginExpand(null));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [mobile]);
 
   useEffect(() => {
     if (phase === 'idle') return;
@@ -94,14 +116,19 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   };
 
   const handleRegionClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (phase !== 'idle' || !collapsed) return;
     const card = (event.target as Element).closest('[data-qr-index]');
     const value = card ? Number(card.getAttribute('data-qr-index')) : Number.NaN;
+    if (mobile) {
+      const item = Number.isInteger(value) ? project.qr[value] : undefined;
+      if (item) setPreview({ src: item.src, alt: item.alt[locale] });
+      return;
+    }
+    if (phase !== 'idle' || !collapsed) return;
     if (Number.isInteger(value)) beginExpand(value);
   };
 
   const handleContactClick = () => {
-    if (phase !== 'idle') return;
+    if (mobile || phase !== 'idle') return;
     if (collapsed) {
       beginExpand(null);
       return;
@@ -110,28 +137,39 @@ export function ProjectQrRegion({ project, locale, orders }: ProjectQrRegionProp
   };
 
   return (
-    <div
-      ref={region}
-      className={styles.qrRegion}
-      data-collapsed={collapsed ? 'true' : undefined}
-      data-interactive={interactive ? 'true' : undefined}
-      onClick={handleRegionClick}
-      onPointerEnter={noteActivity}
-      onPointerDown={noteActivity}
-    >
-      <ContactQrList
-        items={project.qr}
-        orders={orders}
-        locale={locale}
-        hint={projectConfig.qrHint[locale]}
-        collapsed={collapsed}
-        interactive={interactive}
-        flipped={flipped}
-        onFlip={setFlipped}
-      />
-      <div className={styles.contact} aria-label={projectConfig.contact[locale]} onClick={handleContactClick}>
-        {projectConfig.contact[locale]}
+    <>
+      <div
+        ref={region}
+        className={styles.qrRegion}
+        data-collapsed={collapsed ? 'true' : undefined}
+        data-interactive={interactive ? 'true' : undefined}
+        data-mobile={mobile ? 'true' : undefined}
+        onClick={handleRegionClick}
+        onPointerEnter={noteActivity}
+        onPointerDown={noteActivity}
+      >
+        <ContactQrList
+          items={project.qr}
+          orders={orders}
+          locale={locale}
+          hint={projectConfig.qrHint[locale]}
+          collapsed={collapsed}
+          interactive={interactive}
+          flipped={flipped}
+          onFlip={setFlipped}
+        />
+        <div className={styles.contact} aria-label={projectConfig.contact[locale]} onClick={handleContactClick}>
+          {projectConfig.contact[locale]}
+        </div>
       </div>
-    </div>
+      {preview && (
+        <EventLightbox
+          src={preview.src}
+          alt={preview.alt}
+          locale={locale}
+          onClose={() => setPreview(null)}
+        />
+      )}
+    </>
   );
 }

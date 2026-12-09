@@ -1,0 +1,612 @@
+[
+  {
+    "id": "mxfsljpa-ajffcm",
+    "name": "Diffuse 03",
+    "mode": "diffusion",
+    "method": null,
+    "state": {
+      "mode": "diffusion",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 11,
+        "exposureRaw": -1.76,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "werness",
+        "exposureRaw": -1.81,
+        "levels": 3,
+        "times": 2,
+        "tileSize": 8,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800454398
+  },
+  {
+    "id": "mxfsk8j6-mapoux",
+    "name": "Diffuse 02",
+    "mode": "diffusion",
+    "method": null,
+    "state": {
+      "mode": "diffusion",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 11,
+        "exposureRaw": -1.76,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "werness",
+        "exposureRaw": 0.86,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 3,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800393266
+  },
+  {
+    "id": "mxfsixa5-fp62dk",
+    "name": "Diffuse 01",
+    "mode": "diffusion",
+    "method": null,
+    "state": {
+      "mode": "diffusion",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 11,
+        "exposureRaw": -1.76,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": -0.19,
+        "levels": 3,
+        "times": 2,
+        "tileSize": 5,
+        "temporal": false,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800332029
+  },
+  {
+    "id": "mxfsfjfc-xadsp3",
+    "name": "Noise 02",
+    "mode": "blue",
+    "method": null,
+    "state": {
+      "mode": "blue",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 11,
+        "exposureRaw": -1.76,
+        "cutOff": 0.1
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0.29
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800174104
+  },
+  {
+    "id": "mxfse1ew-fqwnub",
+    "name": "Noise 01",
+    "mode": "blue",
+    "method": null,
+    "state": {
+      "mode": "blue",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 5,
+        "cutOff": 0.562
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0.29
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800104104
+  },
+  {
+    "id": "mxfsd3m8-sj6jmg",
+    "name": "Bayer 02",
+    "mode": "bayer",
+    "method": null,
+    "state": {
+      "mode": "bayer",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          1,
+          128,
+          64,
+          37
+        ],
+        "exposureRaw": 0.67,
+        "cutOff": 0.29
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796800060305
+  },
+  {
+    "id": "mxfsboiy-psl7e7",
+    "name": "Bayer 01",
+    "mode": "bayer",
+    "method": null,
+    "state": {
+      "mode": "bayer",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 0,
+        "tilings": [
+          1,
+          128,
+          64,
+          32
+        ],
+        "exposureRaw": 1.52,
+        "cutOff": 0.157
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796799994090
+  },
+  {
+    "id": "mxfsahq1-hio67z",
+    "name": "Halftone SDF 01",
+    "mode": "halftone",
+    "method": "sdf",
+    "state": {
+      "mode": "halftone",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          256,
+          128,
+          64,
+          32
+        ],
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "sdf",
+        "shape": 2,
+        "align": 2,
+        "tileSize": 16,
+        "exposureRaw": 1.67,
+        "lift": 0.46,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796799938617
+  },
+  {
+    "id": "mxfs917s-mk01gl",
+    "name": "Halftone CMYK 01",
+    "mode": "halftone",
+    "method": "cmyk",
+    "state": {
+      "mode": "halftone",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          256,
+          128,
+          64,
+          32
+        ],
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "cmyk",
+        "shape": 0,
+        "align": 0,
+        "tileSize": 10,
+        "exposureRaw": 2,
+        "lift": 0,
+        "linearized": true,
+        "applyLum": true,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796799870568
+  },
+  {
+    "id": "mxfs70x6-qc716z",
+    "name": "Halftone ASCII 01",
+    "mode": "halftone",
+    "method": "ascii",
+    "state": {
+      "mode": "halftone",
+      "followSourceColor": true,
+      "noise": {
+        "tiling": 10,
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "bayer": {
+        "rank": 3,
+        "tilings": [
+          256,
+          128,
+          64,
+          32
+        ],
+        "exposureRaw": 0,
+        "cutOff": 0
+      },
+      "halftone": {
+        "method": "ascii",
+        "shape": 0,
+        "align": 0,
+        "tileSize": 28,
+        "exposureRaw": 0.05,
+        "lift": 0.15,
+        "linearized": true,
+        "applyLum": false,
+        "tint": "#ffffff",
+        "ascii": {
+          "text": " .。AVIS鸟鳥",
+          "fontSize": 40,
+          "margins": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "inverse": false
+        }
+      },
+      "diffusion": {
+        "kernel": "floyd-steinberg",
+        "exposureRaw": 0,
+        "levels": 2,
+        "times": 2,
+        "tileSize": 2,
+        "temporal": true,
+        "sparseness": 4,
+        "tint": "#ffffff"
+      },
+      "clampLow": 0,
+      "clampHigh": 1
+    },
+    "updatedAt": 1796799776874
+  }
+]

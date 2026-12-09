@@ -11,6 +11,8 @@ type TopNavProps = {
 };
 
 const LIKED_COOKIE = 'avis-liked';
+// 临时隐藏右上角 Like 按钮。
+const SHOW_LIKE_BUTTON = false;
 
 const readLiked = () => document.cookie.split(';').some((entry) => entry.trim() === `${LIKED_COOKIE}=1`);
 
@@ -58,9 +60,9 @@ export function TopNav({ activePage, locale, onNavigate, onLocaleChange }: TopNa
         ))}
       </nav>
       <div className="nav-actions">
-        <button className={`utility-button${liked ? ' is-liked' : ''}`} type="button" aria-label={navUtilityLabels.like[locale]} title={navUtilityLabels.like[locale]} aria-pressed={liked} onClick={toggleLiked}>
+        {SHOW_LIKE_BUTTON && <button className={`utility-button${liked ? ' is-liked' : ''}`} type="button" aria-label={navUtilityLabels.like[locale]} title={navUtilityLabels.like[locale]} aria-pressed={liked} onClick={toggleLiked}>
           <Icon name="heart" filled={liked} />
-        </button>
+        </button>}
         <button className="utility-button language-button" type="button" aria-label={navUtilityLabels.language[locale]} title={navUtilityLabels.language[locale]} onClick={() => onLocaleChange(locale === 'en' ? 'zh' : 'en')}>
           <span aria-hidden="true">{locale === 'en' ? '🇬🇧' : '🇨🇳'}</span>
         </button>

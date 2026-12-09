@@ -61,13 +61,24 @@ export function readProjectMotionSettings(): ProjectMotionSettings {
   };
 }
 
+function parseBookRatioTargets(value: string) {
+  const targets = value.split(',').map((entry) => {
+    const [ratioText, weightText, ...rest] = entry.split(':');
+    const ratio = Number.parseFloat(ratioText);
+    const weight = Number.parseFloat(weightText);
+    if (rest.length || !Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(weight) || weight <= 0) {
+      throw new Error(`Invalid bookshelf Book ratio target: ${entry.trim()}`);
+    }
+    return { ratio, weight };
+  });
+  return targets;
+}
+
 export function readShelfBoxDimensions(itemType: ShelfItemType): ShelfBoxDimensions {
   const styles = getComputedStyle(document.documentElement);
   const prefix = `--project-shelf-box-${itemType.toLowerCase()}-`;
   const read = (key: string) => Number.parseFloat(styles.getPropertyValue(`${prefix}${key}`));
-  const dimensions = {
-    aspectMin: read('aspect-min'),
-    aspectMax: read('aspect-max'),
+  const dimensions: ShelfBoxDimensions = {
     heightMin: read('height-min'),
     heightMax: read('height-max'),
     widthMin: read('width-min'),
@@ -75,11 +86,23 @@ export function readShelfBoxDimensions(itemType: ShelfItemType): ShelfBoxDimensi
     depthMin: read('depth-min'),
     depthMax: read('depth-max'),
   };
-  if (Object.values(dimensions).some((value) => !Number.isFinite(value) || value <= 0)
-    || dimensions.aspectMin > dimensions.aspectMax
+  if (itemType === 'Book') {
+    dimensions.bookRatios = {
+      tau: read('ratio-tau'),
+      spread: read('ratio-spread'),
+      targets: parseBookRatioTargets(styles.getPropertyValue(`${prefix}ratio-list`)),
+    };
+  } else {
+    dimensions.aspect = { min: read('aspect-min'), max: read('aspect-max') };
+  }
+  const { aspect, bookRatios } = dimensions;
+  const baseValues = [dimensions.heightMin, dimensions.heightMax, dimensions.widthMin, dimensions.widthMax, dimensions.depthMin, dimensions.depthMax];
+  if (baseValues.some((value) => !Number.isFinite(value) || value <= 0)
     || dimensions.heightMin > dimensions.heightMax
     || dimensions.widthMin > dimensions.widthMax
-    || dimensions.depthMin > dimensions.depthMax) {
+    || dimensions.depthMin > dimensions.depthMax
+    || (aspect !== undefined && (!Number.isFinite(aspect.min) || !Number.isFinite(aspect.max) || aspect.min <= 0 || aspect.max <= 0 || aspect.min > aspect.max))
+    || (bookRatios !== undefined && (!Number.isFinite(bookRatios.tau) || bookRatios.tau <= 0 || !Number.isFinite(bookRatios.spread) || bookRatios.spread < 0))) {
     throw new Error(`Invalid bookshelf dimensions for ${itemType}.`);
   }
   return dimensions;
@@ -96,7 +119,29 @@ export function readShelfSettings() {
     coverInset: read('cover-inset'),
     colorVariation: read('color-variation'),
     cameraCompensation: read('camera-compensation'),
-    motionDuration: read('motion-duration'),
+    leanBaseBook: read('lean-base-book'),
+    leanBaseCd: read('lean-base-cd'),
+    leanBaseDvd: read('lean-base-dvd'),
+    leanBaseCartridge: read('lean-base-cartridge'),
+    leanTraitOffset: read('lean-trait-offset'),
+    leanDirectionOffset: read('lean-direction-offset'),
+    leanDirectionHalfLife: read('lean-direction-half-life'),
+    leanDirectionFloor: read('lean-direction-floor'),
+    leanChainOffset: read('lean-chain-offset'),
+    leanRunPenalty: read('lean-run-penalty'),
+    leanRunGrowth: read('lean-run-growth'),
+    leanVerticalPenalty: read('lean-vertical-penalty'),
+    leanVerticalGrowth: read('lean-vertical-growth'),
+    leanMaxRatio: read('lean-max-ratio'),
+    leanAngleMin: read('lean-angle-min-deg') * Math.PI / 180,
+    leanAngleMax: read('lean-angle-max-deg') * Math.PI / 180,
+    leanFallThreshold: read('lean-fall-threshold'),
+    pileMaxBoxes: read('pile-max-boxes'),
+    pileSplitExponent: read('pile-split-exponent'),
+    pileOffset: read('pile-offset'),
+    pileYaw: read('pile-yaw-deg') * Math.PI / 180,
+    pileTilt: read('pile-tilt-deg') * Math.PI / 180,
+    motionDuration: readCssTime(styles, '--project-shelf-motion-duration'),
     motionEasing: styles.getPropertyValue('--project-shelf-motion-easing').trim(),
     fallbackFont: styles.getPropertyValue('--project-shelf-spine-font').trim(),
     spineFontWeight: read('spine-font-weight'),

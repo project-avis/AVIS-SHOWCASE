@@ -1,0 +1,27 @@
+{
+  "name": "MorningCommute",
+  "type": "shader",
+  "layers": [
+    {
+      "id": "morning-commute",
+      "type": "shader",
+      "source": "main.shader",
+      "blendMode": "normal",
+      "opacity": 1
+    }
+  ],
+  "postProcessing": [],
+  "controls": {
+    "timeScale": 0.7,
+    "lightRayIntensity": 0.01,
+    "sunIntensity": 1,
+    "brightness": 2,
+    "raySteps": { "desktop": 48, "mobile": 32 },
+    "shadowSteps": { "desktop": 48, "mobile": 24 },
+    "maxPixelRatio": { "desktop": 1.5, "mobile": 1.2 },
+    "renderScale": { "desktop": 0.3, "mobile": 0.25 },
+    "maxFps": { "desktop": 30, "mobile": 20 }
+  },
+  "license": "CC BY-NC-SA 3.0",
+  "attribution": "Morning Commute (Shadertoy)."
+}

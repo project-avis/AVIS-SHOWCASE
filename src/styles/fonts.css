@@ -37,13 +37,32 @@
 }
 
 @font-face {
-  font-family: "Universal Text";
+  font-family: "Universal Text1";
   src: url("../assets/fonts/YouSheYuFeiTeJianKangTi.ttf") format("truetype");
   font-display: swap;
 }
 
 @font-face {
+  font-family: "Universal Text2";
+  src: url("../assets/fonts/SourceHan.otf") format("opentype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Universal Text3";
+  src: url("../assets/fonts/SenLin.otf") format("opentype");
+  font-display: swap;
+}
+
+
+@font-face {
   font-family: "Status Text";
   src: url("../assets/fonts/GlitchHei.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pixel";
+  src: url("../assets/fonts/zpix.ttf") format("truetype");
   font-display: swap;
 }

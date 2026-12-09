@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Locale } from '../../app/types';
-import { useRuntimeController } from '../../app/runtime/RuntimeContext';
 import { animateProjectObjects } from './projectMotion';
 import { prepareProjectImages, projectConfig, readProjectMotionSettings } from './projectModel';
 import { ProjectQrRegion } from './ProjectQrRegion';
@@ -43,7 +42,6 @@ function ProjectLayer({ project, locale, layer }: ProjectLayerProps) {
 }
 
 export function ProjectContainer({ locale }: { locale: Locale }) {
-  const runtime = useRuntimeController();
   const [activeIndex, setActiveIndex] = useState(0);
   const [transition, setTransition] = useState<{ from: number; to: number; direction: -1 | 1; motion: ProjectMotionSettings } | null>(null);
   const [motionEnabled, setMotionEnabled] = useState(false);
@@ -86,7 +84,6 @@ export function ProjectContainer({ locale }: { locale: Locale }) {
         animationHost.current,
         transition.direction,
         transition.motion,
-        runtime,
         () => {
           animationCleanup.current = null;
           setActiveIndex(transition.to);
@@ -95,7 +92,7 @@ export function ProjectContainer({ locale }: { locale: Locale }) {
       );
     });
     return () => { cancelled = true; };
-  }, [projects, runtime, transition]);
+  }, [projects, transition]);
 
   const changeProject = useCallback((direction: -1 | 1) => {
     if (transition || projects.length < 2) return;

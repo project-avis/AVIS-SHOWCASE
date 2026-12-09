@@ -1,6 +1,12 @@
-import type { EventArea, EventRecord, EventStatus } from './types';
+import type { EventArea, EventDetailConfig, EventDetailInfo, EventRecord, EventStatus } from './types';
 
-export type ListedEvent = EventRecord & { key: string; startsAt: number; endsAt: number; displayDate: string };
+export type ListedEvent = Omit<EventRecord, 'details'> & {
+  key: string;
+  startsAt: number;
+  endsAt: number;
+  displayDate: string;
+  details: EventDetailInfo[];
+};
 export type ListedArea = Omit<EventArea, 'events'> & { events: ListedEvent[] };
 export const EVENT_ONGOING_WINDOW_MS = 7 * 86_400_000;
 const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
@@ -22,6 +28,11 @@ export function parseEventDate(value: string) {
   return { startsAt, endsAt: startsAt + 86_400_000, displayDate: date };
 }
 
+function normalizeDetails(config: EventDetailConfig | undefined): EventDetailInfo[] {
+  if (!config) return [];
+  return (Array.isArray(config) ? config : [config]).filter((info): info is EventDetailInfo => Boolean(info) && typeof info === 'object');
+}
+
 export function listAreas(areas: EventArea[]): ListedArea[] {
   return areas.map((area) => {
     const occurrences = new Map<string, number>();
@@ -33,6 +44,7 @@ export function listAreas(areas: EventArea[]): ListedArea[] {
         occurrences.set(identity, occurrence + 1);
         return {
           ...event,
+          details: normalizeDetails(event.details),
           tags: event.tags ? [...new Set(event.tags)] : undefined,
           key: JSON.stringify([area.id, identity, occurrence]),
           ...parseEventDate(event.date),
